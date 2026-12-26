@@ -3,12 +3,10 @@ import { Pencil, Plus, Trash2, Upload, X } from 'lucide-react';
 import { ImageWithFallback } from '../ImageWithFallback';
 import {
   deleteSponsor,
-  removeAdminUser,
-  saveAdminUser,
   saveClubProfile,
   saveSponsor,
 } from '../../lib/data';
-import { FOUNDER_EMAIL, getReadableErrorMessage } from '../../lib/firebase';
+import { getReadableErrorMessage } from '../../lib/firebase';
 import {
   clearLocalOriginalCrest,
   readFileAsExactDataUrl,
@@ -17,8 +15,6 @@ import {
 import {
   SPONSOR_TIER_LABELS,
   VALIDATION_LIMITS,
-  type AdminRole,
-  type AdminUserRecord,
   type ClubProfile,
   type SponsorRecord,
   type SponsorTier,
@@ -28,7 +24,6 @@ interface SettingsViewProps {
   profile: ClubProfile;
   localCrestUrl: string;
   sponsors: SponsorRecord[];
-  admins: AdminUserRecord[];
   onRefresh: () => Promise<void>;
   onLocalCrestChanged: (dataUrl: string) => void;
   onNotify: (kind: 'success' | 'error', text: string) => void;
@@ -46,7 +41,6 @@ export function SettingsView({
   profile,
   localCrestUrl,
   sponsors,
-  admins,
   onRefresh,
   onLocalCrestChanged,
   onNotify,
@@ -59,12 +53,6 @@ export function SettingsView({
   const [editingSponsorId, setEditingSponsorId] = useState<string | null>(null);
   const [sponsorForm, setSponsorForm] = useState(EMPTY_SPONSOR);
   const [savingSponsor, setSavingSponsor] = useState(false);
-
-  const [adminUid, setAdminUid] = useState('');
-  const [adminEmail, setAdminEmail] = useState('');
-  const [adminName, setAdminName] = useState('');
-  const [adminRole, setAdminRole] = useState<AdminRole>('coach');
-  const [savingAdmin, setSavingAdmin] = useState(false);
 
   async function handleSaveProfile(e: FormEvent) {
     e.preventDefault();
@@ -147,37 +135,6 @@ export function SettingsView({
       await deleteSponsor(id);
       await onRefresh();
       onNotify('success', 'Sponsor removed.');
-    } catch (err) {
-      onNotify('error', getReadableErrorMessage(err));
-    }
-  }
-
-  async function handleAddAdmin(e: FormEvent) {
-    e.preventDefault();
-    setSavingAdmin(true);
-    try {
-      await saveAdminUser(adminUid, {
-        email: adminEmail,
-        displayName: adminName,
-        role: adminRole,
-      });
-      await onRefresh();
-      setAdminUid('');
-      setAdminEmail('');
-      setAdminName('');
-      onNotify('success', 'Committee member added to admin access.');
-    } catch (err) {
-      onNotify('error', getReadableErrorMessage(err));
-    } finally {
-      setSavingAdmin(false);
-    }
-  }
-
-  async function handleRemoveAdmin(uid: string) {
-    try {
-      await removeAdminUser(uid);
-      await onRefresh();
-      onNotify('success', 'Admin access revoked.');
     } catch (err) {
       onNotify('error', getReadableErrorMessage(err));
     }
@@ -390,13 +347,15 @@ export function SettingsView({
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">WhatsApp number</label>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  WhatsApp number (used for Register for Trials)
+                </label>
                 <input
                   type="tel"
                   maxLength={VALIDATION_LIMITS.phoneMax}
                   value={form.whatsappNumber}
                   onChange={(e) => setForm({ ...form, whatsappNumber: e.target.value })}
-                  placeholder="+44 7700 900123"
+                  placeholder="+263 77 123 4567"
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                 />
               </div>
@@ -607,99 +566,6 @@ export function SettingsView({
             ))}
           </div>
         )}
-      </section>
-
-      {/* Admin Access Control */}
-      <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-200">
-          <h2 className="font-display text-base font-semibold text-slate-900">
-            Admin access &amp; committee
-          </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Founder account ({FOUNDER_EMAIL}) always has access. Add assistant coaches or treasurers using their User ID.
-          </p>
-        </div>
-
-        <div className="divide-y divide-slate-200">
-          {admins.length > 0 && (
-            <div className="divide-y divide-slate-200">
-              {admins.map((a) => (
-                <div key={a.id} className="px-6 py-3 flex items-center justify-between gap-4 text-sm">
-                  <div>
-                    <p className="font-medium text-slate-900">{a.displayName}</p>
-                    <p className="text-xs text-slate-500 font-mono">
-                      {a.email} · {a.role} · {a.id}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => void handleRemoveAdmin(a.id)}
-                    className="text-xs font-medium text-red-700 hover:underline whitespace-nowrap"
-                  >
-                    Revoke
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <form onSubmit={handleAddAdmin} className="p-6 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-            <div className="sm:col-span-3">
-              <label className="block text-xs font-medium text-slate-700 mb-1">User ID</label>
-              <input
-                type="text"
-                required
-                value={adminUid}
-                onChange={(e) => setAdminUid(e.target.value)}
-                placeholder="Firebase UID"
-                className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg"
-              />
-            </div>
-            <div className="sm:col-span-3">
-              <label className="block text-xs font-medium text-slate-700 mb-1">Name</label>
-              <input
-                type="text"
-                required
-                maxLength={VALIDATION_LIMITS.displayNameMax}
-                value={adminName}
-                onChange={(e) => setAdminName(e.target.value)}
-                placeholder="Coach Name"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-              />
-            </div>
-            <div className="sm:col-span-3">
-              <label className="block text-xs font-medium text-slate-700 mb-1">Email</label>
-              <input
-                type="email"
-                required
-                maxLength={VALIDATION_LIMITS.emailMax}
-                value={adminEmail}
-                onChange={(e) => setAdminEmail(e.target.value)}
-                placeholder="coach@example.com"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-              />
-            </div>
-            <div className="sm:col-span-3 flex items-center gap-2">
-              <select
-                value={adminRole}
-                onChange={(e) => setAdminRole(e.target.value as AdminRole)}
-                aria-label="Role"
-                className="flex-1 px-2.5 py-2 text-sm border border-slate-300 rounded-lg bg-white"
-              >
-                <option value="coach">Coach</option>
-                <option value="treasurer">Treasurer</option>
-                <option value="founder">Founder</option>
-              </select>
-              <button
-                type="submit"
-                disabled={savingAdmin}
-                className="px-3.5 py-2 text-sm font-medium text-white bg-sapphire-700 hover:bg-sapphire-800 rounded-lg whitespace-nowrap shrink-0"
-              >
-                {savingAdmin ? '…' : 'Grant'}
-              </button>
-            </div>
-          </form>
-        </div>
       </section>
 
       {/* Sponsor Modal */}

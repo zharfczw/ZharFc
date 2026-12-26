@@ -1,4 +1,6 @@
-import type { Timestamp } from 'firebase/firestore';
+export interface TimestampLike {
+  toMillis: () => number;
+}
 
 export type Position = 'GK' | 'DEF' | 'MID' | 'FWD';
 export type ExperienceLevel = 'beginner' | 'recreational' | 'competitive' | 'semi_pro';
@@ -101,7 +103,7 @@ export interface ClubProfile {
   facebookUrl: string;
   xUrl: string;
   tiktokUrl: string;
-  updatedAt?: Timestamp;
+  updatedAt?: TimestampLike;
 }
 
 export const DEFAULT_CLUB_PROFILE: ClubProfile = {
@@ -136,8 +138,8 @@ export interface AdminUserRecord {
   email: string;
   displayName: string;
   role: AdminRole;
-  createdAt?: Timestamp;
-  updatedAt?: Timestamp;
+  createdAt?: TimestampLike;
+  updatedAt?: TimestampLike;
 }
 
 export interface FixtureRecord {
@@ -154,8 +156,8 @@ export interface FixtureRecord {
   awayScore?: number;
   published: boolean;
   notes: string;
-  createdAt?: Timestamp;
-  updatedAt?: Timestamp;
+  createdAt?: TimestampLike;
+  updatedAt?: TimestampLike;
 }
 
 export interface SponsorRecord {
@@ -165,8 +167,8 @@ export interface SponsorRecord {
   websiteUrl: string;
   contribution: string;
   visible: boolean;
-  createdAt?: Timestamp;
-  updatedAt?: Timestamp;
+  createdAt?: TimestampLike;
+  updatedAt?: TimestampLike;
 }
 
 export interface SquadPublicRecord {
@@ -176,8 +178,8 @@ export interface SquadPublicRecord {
   jerseyNumber: number;
   isCaptain: boolean;
   photoUrl?: string;
-  createdAt?: Timestamp;
-  updatedAt?: Timestamp;
+  createdAt?: TimestampLike;
+  updatedAt?: TimestampLike;
 }
 
 export interface PlayerPrivateRecord {
@@ -194,8 +196,8 @@ export interface PlayerPrivateRecord {
   publicDocId?: string;
   photoUrl?: string;
   notes: string;
-  createdAt?: Timestamp;
-  updatedAt?: Timestamp;
+  createdAt?: TimestampLike;
+  updatedAt?: TimestampLike;
 }
 
 export interface TrialistRecord {
@@ -208,8 +210,8 @@ export interface TrialistRecord {
   availabilityNotes: string;
   status: TrialistStatus;
   adminNotes: string;
-  createdAt?: Timestamp;
-  updatedAt?: Timestamp;
+  createdAt?: TimestampLike;
+  updatedAt?: TimestampLike;
 }
 
 export interface ChecklistItemRecord {
@@ -221,8 +223,8 @@ export interface ChecklistItemRecord {
   dueDate: string;
   status: ChecklistStatus;
   notes: string;
-  createdAt?: Timestamp;
-  updatedAt?: Timestamp;
+  createdAt?: TimestampLike;
+  updatedAt?: TimestampLike;
 }
 
 export interface TransactionRecord {
@@ -235,8 +237,8 @@ export interface TransactionRecord {
   status: TransactionStatus;
   reference: string;
   notes: string;
-  createdAt?: Timestamp;
-  updatedAt?: Timestamp;
+  createdAt?: TimestampLike;
+  updatedAt?: TimestampLike;
 }
 
 export const POSITION_LABELS: Record<Position, string> = {
@@ -295,8 +297,8 @@ export interface GalleryItemRecord {
   takenDate: string;
   visible: boolean;
   isLocalOnly?: boolean;
-  createdAt?: Timestamp;
-  updatedAt?: Timestamp;
+  createdAt?: TimestampLike;
+  updatedAt?: TimestampLike;
 }
 
 export const GALLERY_CATEGORY_LABELS: Record<GalleryCategory, string> = {
@@ -352,8 +354,8 @@ export interface HistoryMilestoneRecord {
   category: HistoryCategory;
   summary: string;
   visible: boolean;
-  createdAt?: Timestamp;
-  updatedAt?: Timestamp;
+  createdAt?: TimestampLike;
+  updatedAt?: TimestampLike;
 }
 
 export const HISTORY_CATEGORY_LABELS: Record<HistoryCategory, string> = {
@@ -373,8 +375,8 @@ export interface LeadershipMemberRecord {
   photoUrl: string;
   sortOrder: number;
   visible: boolean;
-  createdAt?: Timestamp;
-  updatedAt?: Timestamp;
+  createdAt?: TimestampLike;
+  updatedAt?: TimestampLike;
 }
 
 export const LEADERSHIP_GROUP_LABELS: Record<LeadershipGroup, string> = {

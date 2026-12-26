@@ -14,7 +14,6 @@ interface HistoryPageProps {
   profile: ClubProfile;
   localCrestUrl: string;
   history: HistoryMilestoneRecord[];
-  isSignedIn: boolean;
   onBackHome: () => void;
   onOpenTrials: () => void;
   onOpenContact: () => void;
@@ -25,7 +24,6 @@ export function HistoryPage({
   profile,
   localCrestUrl,
   history,
-  isSignedIn,
   onBackHome,
   onOpenTrials,
   onOpenContact,
@@ -416,7 +414,7 @@ export function HistoryPage({
               onClick={onOpenAdmin}
               className="font-medium text-sapphire-700 hover:text-sapphire-900 underline underline-offset-4 transition-colors whitespace-nowrap"
             >
-              {isSignedIn ? 'Open Admin Hub' : 'Admin Login'}
+              { 'Admin Hub' }
             </button>
           </div>
         </div>

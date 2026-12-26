@@ -1,11 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { ArrowRight, CheckCircle2, ChevronLeft, ChevronRight, ExternalLink, Menu, X } from 'lucide-react';
+import { ArrowRight, CheckCircle2, ChevronLeft, ChevronRight, ExternalLink, Menu, MessageCircle, X } from 'lucide-react';
 import { ImageWithFallback } from './ImageWithFallback';
-import { submitTrialApplication } from '../lib/data';
-import { getReadableErrorMessage } from '../lib/firebase';
 import {
   CLUB_ASSETS,
-  EXPERIENCE_LABELS,
   formatFixtureDate,
   formatFixtureTime,
   GALLERY_CATEGORY_LABELS,
@@ -15,7 +12,6 @@ import {
   STARTER_GALLERY_ITEMS,
   VALIDATION_LIMITS,
   type ClubProfile,
-  type ExperienceLevel,
   type FixtureRecord,
   type GalleryCategory,
   type GalleryItemRecord,
@@ -37,7 +33,6 @@ interface PublicSiteProps {
   localLeadershipPhotos: Record<string, string>;
   gallery: GalleryItemRecord[];
   loading: boolean;
-  isSignedIn: boolean;
   onOpenHistory: () => void;
   onOpenAdmin: () => void;
 }
@@ -69,7 +64,6 @@ export function PublicSite({
   localLeadershipPhotos,
   gallery,
   loading,
-  isSignedIn,
   onOpenHistory,
   onOpenAdmin,
 }: PublicSiteProps) {
@@ -80,16 +74,18 @@ export function PublicSite({
   const [galleryFilter, setGalleryFilter] = useState<GalleryFilter>('ALL');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
-  // Trial registration form state
+  // WhatsApp trial registration state
   const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
+  const [age, setAge] = useState('');
   const [preferredPosition, setPreferredPosition] = useState<Position>('MID');
-  const [experienceLevel, setExperienceLevel] = useState<ExperienceLevel>('competitive');
-  const [availabilityNotes, setAvailabilityNotes] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const [trialNote, setTrialNote] = useState('');
   const [formError, setFormError] = useState('');
-  const [submittedName, setSubmittedName] = useState('');
+  const [submittedTrial, setSubmittedTrial] = useState<{
+    name: string;
+    age: string;
+    position: Position;
+    whatsappUrl: string;
+  } | null>(null);
 
   const filteredFixtures = useMemo(() => {
     if (scheduleFilter === 'training') {
@@ -161,48 +157,59 @@ export function PublicSite({
   }, [lightboxIndex, filteredGallery.length]);
 
   const crestSrc = localCrestUrl || profile.crestUrl;
+  const trialWhatsappDigits = (profile.whatsappNumber || profile.contactPhone || '').replace(/\D/g, '');
 
-  async function handleTrialSubmit(e: FormEvent) {
+  function buildTrialWhatsappUrl(name: string, playerAge: string, pos: Position, note: string): string {
+    const lines = [
+      `Hi ${profile.shortName || 'Zhar FC'}! I would like to register for trials.`,
+      `Name: ${name}`,
+      `Age: ${playerAge}`,
+      `Position: ${POSITION_LABELS[pos]} (${pos})`,
+    ];
+    if (note) {
+      lines.push(`Notes: ${note}`);
+    }
+    const encoded = encodeURIComponent(lines.join('\n'));
+    return trialWhatsappDigits
+      ? `https://wa.me/${trialWhatsappDigits}?text=${encoded}`
+      : `https://wa.me/?text=${encoded}`;
+  }
+
+  function handleTrialSubmit(e: FormEvent) {
     e.preventDefault();
     setFormError('');
 
     const cleanName = fullName.trim();
-    const cleanEmail = email.trim().toLowerCase();
-    const cleanPhone = phone.trim();
+    const numericAge = Number(age);
+    const cleanNote = trialNote.trim();
 
     if (cleanName.length < 2) {
       setFormError('Please enter your full name (at least 2 characters).');
       return;
     }
-    if (!VALIDATION_LIMITS.emailRegex.test(cleanEmail)) {
-      setFormError('Please enter a valid email address.');
-      return;
-    }
-    if (cleanPhone.length < 5) {
-      setFormError('Please enter a reachable phone number.');
+    if (!age.trim() || !Number.isFinite(numericAge) || numericAge < 8 || numericAge > 70) {
+      setFormError('Please enter a valid age.');
       return;
     }
 
-    setSubmitting(true);
-    try {
-      await submitTrialApplication({
-        fullName: cleanName,
-        email: cleanEmail,
-        phone: cleanPhone,
-        preferredPosition,
-        experienceLevel,
-        availabilityNotes,
-      });
-      setSubmittedName(cleanName);
-      setFullName('');
-      setEmail('');
-      setPhone('');
-      setAvailabilityNotes('');
-    } catch (err) {
-      setFormError(getReadableErrorMessage(err));
-    } finally {
-      setSubmitting(false);
-    }
+    const cleanAge = String(Math.round(numericAge));
+    const whatsappUrl = buildTrialWhatsappUrl(cleanName, cleanAge, preferredPosition, cleanNote);
+
+    setSubmittedTrial({
+      name: cleanName,
+      age: cleanAge,
+      position: preferredPosition,
+      whatsappUrl,
+    });
+
+    // Open WhatsApp via a standard anchor click (avoids window.open inside iframes)
+    const link = document.createElement('a');
+    link.href = whatsappUrl;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   }
 
   return (
@@ -1114,20 +1121,27 @@ export function PublicSite({
                 Register for {profile.shortName} trials
               </h2>
               <p className="mt-4 text-sm text-slate-600 leading-relaxed">
-                Submit your playing background and preferred position. Our coaching staff reviews every application privately and contacts invited players with trial dates and kit instructions.
+                Enter your name, age, and preferred position. We will open WhatsApp with your details ready to send straight to the {profile.shortName} coaching team.
               </p>
 
               <div className="mt-8 pt-6 border-t border-slate-200 space-y-3 text-sm text-slate-600">
                 <p>
                   <span className="font-medium text-slate-900">Home ground:</span>{' '}
-                  {profile.homeGround || 'Confirmed upon invite'}
+                  {profile.homeGround || 'Confirmed on WhatsApp'}
                 </p>
                 <p>
                   <span className="font-medium text-slate-900">Training:</span>{' '}
                   <span className="tabular-nums">{profile.trainingSchedule || 'TBA'}</span>
                 </p>
                 <p>
-                  <span className="font-medium text-slate-900">Privacy:</span> Your contact details are visible only to authorized club coaching staff.
+                  <span className="font-medium text-slate-900">WhatsApp:</span>{' '}
+                  {profile.whatsappNumber || profile.contactPhone
+                    ? (
+                      <span className="font-mono tabular-nums">
+                        {profile.whatsappNumber || profile.contactPhone}
+                      </span>
+                    )
+                    : 'Set your club number in Admin → Club Settings'}
                 </p>
               </div>
             </div>
@@ -1150,25 +1164,43 @@ export function PublicSite({
                       to hear about mid-season openings.
                     </p>
                   </div>
-                ) : submittedName ? (
-                  <div className="py-6">
-                    <div className="inline-flex items-center gap-2 text-emerald-700 mb-3">
+                ) : submittedTrial ? (
+                  <div className="py-4 space-y-4">
+                    <div className="inline-flex items-center gap-2 text-emerald-700">
                       <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
-                      <span className="text-sm font-semibold">Application received</span>
+                      <span className="text-sm font-semibold">WhatsApp message ready</span>
                     </div>
-                    <h3 className="font-display text-xl font-bold text-slate-900">
-                      Thank you, {submittedName}.
-                    </h3>
-                    <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-                      Your trial registration has been sent directly to the {profile.shortName} coaching team. Keep an eye on your email for session confirmation details.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setSubmittedName('')}
-                      className="mt-6 px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
-                    >
-                      Submit another player
-                    </button>
+                    <div>
+                      <h3 className="font-display text-xl font-bold text-slate-900">
+                        Ready to send, {submittedTrial.name}.
+                      </h3>
+                      <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">
+                        If WhatsApp did not open automatically, tap the button below to send your name ({submittedTrial.name}), age ({submittedTrial.age}), and position ({POSITION_LABELS[submittedTrial.position]}) to {profile.shortName}.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3 pt-1">
+                      <a
+                        href={submittedTrial.whatsappUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors whitespace-nowrap"
+                      >
+                        <MessageCircle className="w-4 h-4" aria-hidden="true" />
+                        <span>Open WhatsApp</span>
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSubmittedTrial(null);
+                          setFullName('');
+                          setAge('');
+                          setTrialNote('');
+                        }}
+                        className="px-4 py-2.5 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
+                      >
+                        Register another player
+                      </button>
+                    </div>
                   </div>
                 ) : (
                   <form onSubmit={handleTrialSubmit} className="space-y-5" noValidate>
@@ -1181,57 +1213,40 @@ export function PublicSite({
                       </div>
                     )}
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <label htmlFor="trial-name" className="block text-xs font-medium text-slate-700 mb-1.5">
-                          Full name
-                        </label>
-                        <input
-                          id="trial-name"
-                          type="text"
-                          required
-                          maxLength={VALIDATION_LIMITS.fullNameMax}
-                          value={fullName}
-                          onChange={(e) => setFullName(e.target.value)}
-                          placeholder="Jordan Moyo"
-                          className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sapphire-700/20 focus:border-sapphire-700"
-                        />
-                      </div>
-
-                      <div>
-                        <label htmlFor="trial-phone" className="block text-xs font-medium text-slate-700 mb-1.5">
-                          Phone / WhatsApp
-                        </label>
-                        <input
-                          id="trial-phone"
-                          type="tel"
-                          required
-                          maxLength={VALIDATION_LIMITS.phoneMax}
-                          value={phone}
-                          onChange={(e) => setPhone(e.target.value)}
-                          placeholder="+44 7700 900123"
-                          className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sapphire-700/20 focus:border-sapphire-700"
-                        />
-                      </div>
-                    </div>
-
                     <div>
-                      <label htmlFor="trial-email" className="block text-xs font-medium text-slate-700 mb-1.5">
-                        Email address
+                      <label htmlFor="trial-name" className="block text-xs font-medium text-slate-700 mb-1.5">
+                        Full name
                       </label>
                       <input
-                        id="trial-email"
-                        type="email"
+                        id="trial-name"
+                        type="text"
                         required
-                        maxLength={VALIDATION_LIMITS.emailMax}
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder="player@example.com"
+                        maxLength={VALIDATION_LIMITS.fullNameMax}
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="Jordan Moyo"
                         className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sapphire-700/20 focus:border-sapphire-700"
                       />
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label htmlFor="trial-age" className="block text-xs font-medium text-slate-700 mb-1.5">
+                          Age
+                        </label>
+                        <input
+                          id="trial-age"
+                          type="number"
+                          min={8}
+                          max={70}
+                          required
+                          value={age}
+                          onChange={(e) => setAge(e.target.value)}
+                          placeholder="19"
+                          className="w-full px-3.5 py-2.5 text-sm font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sapphire-700/20 focus:border-sapphire-700 tabular-nums"
+                        />
+                      </div>
+
                       <div>
                         <label htmlFor="trial-position" className="block text-xs font-medium text-slate-700 mb-1.5">
                           Preferred position
@@ -1249,51 +1264,33 @@ export function PublicSite({
                           ))}
                         </select>
                       </div>
-
-                      <div>
-                        <label htmlFor="trial-experience" className="block text-xs font-medium text-slate-700 mb-1.5">
-                          Experience level
-                        </label>
-                        <select
-                          id="trial-experience"
-                          value={experienceLevel}
-                          onChange={(e) => setExperienceLevel(e.target.value as ExperienceLevel)}
-                          className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sapphire-700/20 focus:border-sapphire-700"
-                        >
-                          {(Object.keys(EXPERIENCE_LABELS) as ExperienceLevel[]).map((lvl) => (
-                            <option key={lvl} value={lvl}>
-                              {EXPERIENCE_LABELS[lvl]}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
                     </div>
 
                     <div>
                       <label htmlFor="trial-notes" className="block text-xs font-medium text-slate-700 mb-1.5">
-                        Availability and previous clubs (optional)
+                        Extra note (optional)
                       </label>
                       <textarea
                         id="trial-notes"
-                        rows={3}
+                        rows={2}
                         maxLength={VALIDATION_LIMITS.shortNotesMax}
-                        value={availabilityNotes}
-                        onChange={(e) => setAvailabilityNotes(e.target.value)}
-                        placeholder="Share preferred foot, secondary positions, or evenings you can attend."
+                        value={trialNote}
+                        onChange={(e) => setTrialNote(e.target.value)}
+                        placeholder="Preferred foot, experience, or previous club."
                         className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sapphire-700/20 focus:border-sapphire-700 resize-none"
                       />
                     </div>
 
-                    <div className="pt-1 flex items-center justify-between gap-4">
+                    <div className="pt-1 flex flex-wrap items-center justify-between gap-4">
                       <button
                         type="submit"
-                        disabled={submitting}
-                        className="px-5 py-2.5 text-sm font-medium text-white bg-sapphire-700 hover:bg-sapphire-800 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                        className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors whitespace-nowrap shrink-0"
                       >
-                        {submitting ? 'Submitting…' : 'Submit Registration'}
+                        <MessageCircle className="w-4 h-4" aria-hidden="true" />
+                        <span>Register on WhatsApp</span>
                       </button>
-                      <span className="text-xs text-slate-500 tabular-nums">
-                        {availabilityNotes.length}/{VALIDATION_LIMITS.shortNotesMax}
+                      <span className="text-xs text-slate-500">
+                        Opens WhatsApp with your details pre-filled
                       </span>
                     </div>
                   </form>
@@ -1458,7 +1455,7 @@ export function PublicSite({
               onClick={onOpenAdmin}
               className="font-medium text-sapphire-700 hover:text-sapphire-900 underline underline-offset-4 transition-colors whitespace-nowrap"
             >
-              {isSignedIn ? 'Open Admin Hub' : 'Admin Login'}
+              Admin Hub
             </button>
           </div>
         </div>

@@ -4,15 +4,12 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
-import { AdminAuthGate } from './components/AdminAuthGate';
 import { AdminDashboard } from './components/AdminDashboard';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { HistoryPage } from './components/HistoryPage';
 import { PublicSite } from './components/PublicSite';
 import { Toast, type ToastMessage } from './components/Toast';
 import {
-  checkAdminDoc,
   fetchPublicClubProfile,
   fetchPublicSquad,
   fetchPublishedFixtures,
@@ -21,12 +18,6 @@ import {
   fetchVisibleLeadership,
   fetchVisibleSponsors,
 } from './lib/data';
-import {
-  auth,
-  FOUNDER_EMAIL,
-  getReadableErrorMessage,
-  googleProvider,
-} from './lib/firebase';
 import {
   loadLocalGalleryPhotos,
   loadLocalMemberPhotos,
@@ -53,14 +44,6 @@ function readRoute(): AppRoute {
 
 export default function App() {
   const [route, setRoute] = useState<AppRoute>(() => readRoute());
-
-  // Auth readiness gate
-  const [authReady, setAuthReady] = useState(false);
-  const [user, setUser] = useState<User | null>(null);
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [checkingRole, setCheckingRole] = useState(false);
-  const [authError, setAuthError] = useState('');
-  const [signingIn, setSigningIn] = useState(false);
 
   // Public site data
   const [publicLoading, setPublicLoading] = useState(true);
@@ -136,7 +119,7 @@ export default function App() {
       setHistory(nextHistory);
       setLeadership(nextLeadership);
     } catch (err) {
-      console.error('Failed to load public club data:', err);
+      console.error('Failed to load club data:', err);
     } finally {
       setPublicLoading(false);
     }
@@ -153,42 +136,6 @@ export default function App() {
     const syncHash = () => setRoute(readRoute());
     window.addEventListener('hashchange', syncHash);
     return () => window.removeEventListener('hashchange', syncHash);
-  }, []);
-
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
-      setUser(nextUser);
-      setAuthError('');
-
-      if (!nextUser) {
-        setIsAdmin(false);
-        setAuthReady(true);
-        return;
-      }
-
-      const verifiedFounder =
-        nextUser.emailVerified &&
-        nextUser.email?.toLowerCase() === FOUNDER_EMAIL.toLowerCase();
-
-      if (verifiedFounder) {
-        setIsAdmin(true);
-        setAuthReady(true);
-        return;
-      }
-
-      setCheckingRole(true);
-      try {
-        const adminDoc = await checkAdminDoc(nextUser.uid);
-        setIsAdmin(Boolean(adminDoc && nextUser.emailVerified));
-      } catch {
-        setIsAdmin(false);
-      } finally {
-        setCheckingRole(false);
-        setAuthReady(true);
-      }
-    });
-
-    return unsubscribe;
   }, []);
 
   function openAdminView() {
@@ -217,28 +164,6 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
-  async function handleSignIn() {
-    setAuthError('');
-    setSigningIn(true);
-    try {
-      await signInWithPopup(auth, googleProvider);
-    } catch (err) {
-      setAuthError(getReadableErrorMessage(err));
-    } finally {
-      setSigningIn(false);
-    }
-  }
-
-  async function handleSignOut() {
-    try {
-      await signOut(auth);
-      openPublicView();
-      notify('success', 'Signed out of admin hub.');
-    } catch (err) {
-      notify('error', getReadableErrorMessage(err));
-    }
-  }
-
   const handleProfileUpdated = useCallback((nextProfile: ClubProfile) => {
     setProfile(nextProfile);
   }, []);
@@ -251,45 +176,25 @@ export default function App() {
   return (
     <ErrorBoundary>
       {route === 'admin' ? (
-        !authReady || checkingRole ? (
-          <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-            <p className="text-sm text-slate-500">Checking session…</p>
-          </div>
-        ) : user && isAdmin ? (
-          <AdminDashboard
-            user={user}
-            profile={profile}
-            localCrestUrl={localCrestUrl}
-            localGalleryItems={localGalleryItems}
-            localLeadershipPhotos={localLeadershipPhotos}
-            localSquadPhotos={localSquadPhotos}
-            onProfileUpdated={handleProfileUpdated}
-            onLocalCrestChanged={setLocalCrestUrl}
-            onRefreshLocalGallery={refreshLocalGallery}
-            onRefreshLocalMemberPhotos={refreshLocalMemberPhotos}
-            onPublicDataChanged={loadPublicData}
-            onViewPublicSite={openPublicView}
-            onSignOut={() => void handleSignOut()}
-            onNotify={notify}
-          />
-        ) : (
-          <AdminAuthGate
-            profile={profile}
-            localCrestUrl={localCrestUrl}
-            user={user}
-            authError={authError}
-            signingIn={signingIn}
-            onSignIn={() => void handleSignIn()}
-            onSignOut={() => void handleSignOut()}
-            onBackToSite={openPublicView}
-          />
-        )
+        <AdminDashboard
+          profile={profile}
+          localCrestUrl={localCrestUrl}
+          localGalleryItems={localGalleryItems}
+          localLeadershipPhotos={localLeadershipPhotos}
+          localSquadPhotos={localSquadPhotos}
+          onProfileUpdated={handleProfileUpdated}
+          onLocalCrestChanged={setLocalCrestUrl}
+          onRefreshLocalGallery={refreshLocalGallery}
+          onRefreshLocalMemberPhotos={refreshLocalMemberPhotos}
+          onPublicDataChanged={loadPublicData}
+          onViewPublicSite={openPublicView}
+          onNotify={notify}
+        />
       ) : route === 'history' ? (
         <HistoryPage
           profile={profile}
           localCrestUrl={localCrestUrl}
           history={history}
-          isSignedIn={Boolean(user && isAdmin)}
           onBackHome={openPublicView}
           onOpenTrials={() => openSectionOnHome('trials')}
           onOpenContact={() => openSectionOnHome('contact')}
@@ -307,7 +212,6 @@ export default function App() {
           localLeadershipPhotos={localLeadershipPhotos}
           gallery={combinedPublicGallery}
           loading={publicLoading}
-          isSignedIn={Boolean(user && isAdmin)}
           onOpenHistory={openHistoryView}
           onOpenAdmin={openAdminView}
         />

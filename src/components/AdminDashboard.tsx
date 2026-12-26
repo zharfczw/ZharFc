@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { User } from 'firebase/auth';
 import {
   CalendarDays,
   CheckSquare,
@@ -7,7 +6,6 @@ import {
   History,
   Images,
   LayoutDashboard,
-  LogOut,
   Menu,
   RefreshCw,
   Settings,
@@ -27,7 +25,6 @@ import { OverviewView, type AdminTab } from './admin/OverviewView';
 import { SettingsView } from './admin/SettingsView';
 import { SquadTrialistsView } from './admin/SquadTrialistsView';
 import {
-  fetchAllAdmins,
   fetchAllChecklistItems,
   fetchAllFixturesAdmin,
   fetchAllGalleryAdmin,
@@ -44,7 +41,6 @@ import {
 } from '../lib/data';
 import { getReadableErrorMessage } from '../lib/firebase';
 import type {
-  AdminUserRecord,
   ChecklistItemRecord,
   ClubProfile,
   FixtureRecord,
@@ -58,7 +54,6 @@ import type {
 } from '../lib/types';
 
 interface AdminDashboardProps {
-  user: User;
   profile: ClubProfile;
   localCrestUrl: string;
   localGalleryItems: GalleryItemRecord[];
@@ -70,7 +65,6 @@ interface AdminDashboardProps {
   onRefreshLocalMemberPhotos: () => Promise<void>;
   onPublicDataChanged: () => Promise<void>;
   onViewPublicSite: () => void;
-  onSignOut: () => void;
   onNotify: (kind: 'success' | 'error', text: string) => void;
 }
 
@@ -87,7 +81,6 @@ const NAV_ITEMS: Array<{ id: AdminTab; label: string; icon: typeof LayoutDashboa
 ];
 
 export function AdminDashboard({
-  user,
   profile,
   localCrestUrl,
   localGalleryItems,
@@ -99,7 +92,6 @@ export function AdminDashboard({
   onRefreshLocalMemberPhotos,
   onPublicDataChanged,
   onViewPublicSite,
-  onSignOut,
   onNotify,
 }: AdminDashboardProps) {
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
@@ -119,7 +111,6 @@ export function AdminDashboard({
   const [history, setHistory] = useState<HistoryMilestoneRecord[]>([]);
   const [leadership, setLeadership] = useState<LeadershipMemberRecord[]>([]);
   const [sponsors, setSponsors] = useState<SponsorRecord[]>([]);
-  const [admins, setAdmins] = useState<AdminUserRecord[]>([]);
 
   const loadAll = useCallback(
     async (isManual = false) => {
@@ -138,7 +129,6 @@ export function AdminDashboard({
           nextHistory,
           nextLeadership,
           nextSponsors,
-          nextAdmins,
         ] = await Promise.all([
           fetchPublicClubProfile(),
           fetchAllChecklistItems(),
@@ -150,7 +140,6 @@ export function AdminDashboard({
           fetchAllHistoryAdmin(),
           fetchAllLeadershipAdmin(),
           fetchAllSponsorsAdmin(),
-          fetchAllAdmins(),
         ]);
         onProfileUpdated(freshProfile);
         setChecklist(nextChecklist);
@@ -162,7 +151,6 @@ export function AdminDashboard({
         setHistory(nextHistory);
         setLeadership(nextLeadership);
         setSponsors(nextSponsors);
-        setAdmins(nextAdmins);
       } catch (err) {
         setLoadError(getReadableErrorMessage(err));
       } finally {
@@ -293,19 +281,11 @@ export function AdminDashboard({
           <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>Public Website</span>
         </button>
-        <button
-          type="button"
-          onClick={onSignOut}
-          className="w-full flex items-center gap-2.5 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-red-50 hover:text-red-700 rounded-lg transition-colors whitespace-nowrap"
-        >
-          <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>Sign Out</span>
-        </button>
         <div className="pt-2 px-3">
           <p className="text-xs font-medium text-slate-800 truncate">
-            {user.displayName || 'Club Admin'}
+            {profile.shortName || 'Zhar FC'} Admin Hub
           </p>
-          <p className="text-[11px] text-slate-500 truncate">{user.email}</p>
+          <p className="text-[11px] text-slate-500 truncate">Saved in this browser</p>
         </div>
       </div>
     </div>
@@ -466,7 +446,6 @@ export function AdminDashboard({
               profile={profile}
               localCrestUrl={localCrestUrl}
               sponsors={sponsors}
-              admins={admins}
               onRefresh={handleRefreshAndSyncPublic}
               onLocalCrestChanged={onLocalCrestChanged}
               onNotify={onNotify}
