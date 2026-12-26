@@ -1,6 +1,7 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Pencil, Plus, Trash2, Upload, X } from 'lucide-react';
+import { KeyRound, Pencil, Plus, Trash2, Upload, X } from 'lucide-react';
 import { ImageWithFallback } from '../ImageWithFallback';
+import { changeAdminPassword } from '../../lib/adminAuth';
 import {
   deleteSponsor,
   saveClubProfile,
@@ -22,9 +23,12 @@ import {
 
 interface SettingsViewProps {
   profile: ClubProfile;
+  adminUsername: string;
+  authSource: 'env' | 'claimed';
   localCrestUrl: string;
   sponsors: SponsorRecord[];
   onRefresh: () => Promise<void>;
+  onAdminUsernameUpdated: (username: string) => void;
   onLocalCrestChanged: (dataUrl: string) => void;
   onNotify: (kind: 'success' | 'error', text: string) => void;
 }
@@ -39,9 +43,12 @@ const EMPTY_SPONSOR = {
 
 export function SettingsView({
   profile,
+  adminUsername,
+  authSource,
   localCrestUrl,
   sponsors,
   onRefresh,
+  onAdminUsernameUpdated,
   onLocalCrestChanged,
   onNotify,
 }: SettingsViewProps) {
@@ -53,6 +60,41 @@ export function SettingsView({
   const [editingSponsorId, setEditingSponsorId] = useState<string | null>(null);
   const [sponsorForm, setSponsorForm] = useState(EMPTY_SPONSOR);
   const [savingSponsor, setSavingSponsor] = useState(false);
+
+  const [newUsername, setNewUsername] = useState(adminUsername);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [savingLogin, setSavingLogin] = useState(false);
+
+  async function handleUpdateLogin(e: FormEvent) {
+    e.preventDefault();
+    if (newPassword.length < 8) {
+      onNotify('error', 'New password must be at least 8 characters.');
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      onNotify('error', 'New passwords do not match.');
+      return;
+    }
+    setSavingLogin(true);
+    try {
+      const updated = await changeAdminPassword({
+        currentPassword,
+        newUsername: newUsername.trim(),
+        newPassword,
+      });
+      onAdminUsernameUpdated(updated.username);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+      onNotify('success', 'Admin login updated successfully.');
+    } catch (err) {
+      onNotify('error', getReadableErrorMessage(err));
+    } finally {
+      setSavingLogin(false);
+    }
+  }
 
   async function handleSaveProfile(e: FormEvent) {
     e.preventDefault();
@@ -565,6 +607,92 @@ export function SettingsView({
               </div>
             ))}
           </div>
+        )}
+      </section>
+
+      {/* Admin Login & Password */}
+      <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div className="px-6 py-4 border-b border-slate-200 flex items-center gap-2.5">
+          <KeyRound className="w-4 h-4 text-sapphire-700 shrink-0" aria-hidden="true" />
+          <div>
+            <h2 className="font-display text-base font-semibold text-slate-900">
+              Admin login &amp; password
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Currently signed in as <strong className="text-slate-800">{adminUsername}</strong>.
+            </p>
+          </div>
+        </div>
+
+        {authSource === 'env' ? (
+          <div className="p-6 text-sm text-slate-600 leading-relaxed">
+            Your Admin Hub username and password are managed via server Secrets (<strong>ADMIN_USERNAME</strong> and <strong>ADMIN_PASSWORD</strong>). To change them, update those secrets in your project settings.
+          </div>
+        ) : (
+          <form onSubmit={handleUpdateLogin} className="p-6 space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Admin username</label>
+                <input
+                  type="text"
+                  required
+                  minLength={3}
+                  maxLength={40}
+                  value={newUsername}
+                  onChange={(e) => setNewUsername(e.target.value)}
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Current password</label>
+                <input
+                  type="password"
+                  required
+                  autoComplete="current-password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">New password (min 8 chars)</label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  maxLength={128}
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Confirm new password</label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  maxLength={128}
+                  autoComplete="new-password"
+                  value={confirmNewPassword}
+                  onChange={(e) => setConfirmNewPassword(e.target.value)}
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                />
+              </div>
+            </div>
+            <div className="pt-1 flex justify-end">
+              <button
+                type="submit"
+                disabled={savingLogin}
+                className="px-4 py-2 text-sm font-medium text-white bg-sapphire-700 hover:bg-sapphire-800 disabled:opacity-60 rounded-lg"
+              >
+                {savingLogin ? 'Updating…' : 'Update Login'}
+              </button>
+            </div>
+          </form>
         )}
       </section>
 

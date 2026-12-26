@@ -180,17 +180,19 @@ service cloud.firestore {
     }
 
     function isValidTrialist(data) {
-      return data.keys().hasAll(['fullName', 'email', 'phone', 'preferredPosition', 'experienceLevel', 'status', 'createdAt', 'updatedAt'])
+      return data.keys().hasAll(['fullName', 'preferredPosition', 'status', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly([
-          'fullName', 'email', 'phone', 'preferredPosition', 'experienceLevel',
-          'availabilityNotes', 'status', 'adminNotes', 'createdAt', 'updatedAt'
+          'fullName', 'age', 'email', 'phone', 'preferredPosition', 'experienceLevel',
+          'availabilityNotes', 'source', 'status', 'adminNotes', 'createdAt', 'updatedAt'
         ])
         && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100
-        && isValidEmail(data.email)
-        && data.phone is string && data.phone.size() >= 5 && data.phone.size() <= 40
+        && isOptionalNumber(data, 'age', 8, 70)
+        && (!('email' in data) || data.email == '' || isValidEmail(data.email))
+        && isOptionalString(data, 'phone', 40)
         && data.preferredPosition in ['GK', 'DEF', 'MID', 'FWD']
-        && data.experienceLevel in ['beginner', 'recreational', 'competitive', 'semi_pro']
+        && (!('experienceLevel' in data) || data.experienceLevel in ['beginner', 'recreational', 'competitive', 'semi_pro'])
         && isOptionalString(data, 'availabilityNotes', 400)
+        && (!('source' in data) || data.source in ['whatsapp', 'web'])
         && data.status in ['new', 'invited', 'waitlisted', 'declined', 'promoted']
         && isOptionalString(data, 'adminNotes', 400)
         && data.createdAt is timestamp

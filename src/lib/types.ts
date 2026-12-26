@@ -203,11 +203,13 @@ export interface PlayerPrivateRecord {
 export interface TrialistRecord {
   id: string;
   fullName: string;
+  age?: number;
   email: string;
   phone: string;
   preferredPosition: Position;
   experienceLevel: ExperienceLevel;
   availabilityNotes: string;
+  source?: 'whatsapp' | 'web';
   status: TrialistStatus;
   adminNotes: string;
   createdAt?: TimestampLike;

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { ArrowRight, CheckCircle2, ChevronLeft, ChevronRight, ExternalLink, Menu, MessageCircle, X } from 'lucide-react';
 import { ImageWithFallback } from './ImageWithFallback';
+import { submitTrialRegistration } from '../lib/data';
 import {
   CLUB_ASSETS,
   formatFixtureDate,
@@ -85,6 +86,9 @@ export function PublicSite({
     age: string;
     position: Position;
     whatsappUrl: string;
+    savingRecord: boolean;
+    savedToFirebase: boolean;
+    savedToAdmin: boolean;
   } | null>(null);
 
   const filteredFixtures = useMemo(() => {
@@ -200,9 +204,31 @@ export function PublicSite({
       age: cleanAge,
       position: preferredPosition,
       whatsappUrl,
+      savingRecord: true,
+      savedToFirebase: false,
+      savedToAdmin: false,
     });
 
-    // Open WhatsApp via a standard anchor click (avoids window.open inside iframes)
+    // Save registration to Firebase Firestore + protected Admin Hub in parallel
+    void submitTrialRegistration({
+      fullName: cleanName,
+      age: Math.round(numericAge),
+      preferredPosition,
+      availabilityNotes: cleanNote,
+    }).then((result) => {
+      setSubmittedTrial((prev) =>
+        prev && prev.whatsappUrl === whatsappUrl
+          ? {
+              ...prev,
+              savingRecord: false,
+              savedToFirebase: result.savedToFirebase,
+              savedToAdmin: result.savedToAdmin,
+            }
+          : prev,
+      );
+    });
+
+    // Open WhatsApp synchronously within the user gesture (avoids window.open inside iframes)
     const link = document.createElement('a');
     link.href = whatsappUrl;
     link.target = '_blank';
@@ -1177,6 +1203,13 @@ export function PublicSite({
                       <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">
                         If WhatsApp did not open automatically, tap the button below to send your name ({submittedTrial.name}), age ({submittedTrial.age}), and position ({POSITION_LABELS[submittedTrial.position]}) to {profile.shortName}.
                       </p>
+                      <p className="mt-2 text-xs text-slate-500">
+                        {submittedTrial.savingRecord
+                          ? 'Recording your registration…'
+                          : submittedTrial.savedToFirebase || submittedTrial.savedToAdmin
+                            ? 'Your registration has also been saved for the club committee.'
+                            : 'Could not save a backup copy right now—please make sure to send the WhatsApp message.'}
+                      </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-3 pt-1">
                       <a
@@ -1290,7 +1323,7 @@ export function PublicSite({
                         <span>Register on WhatsApp</span>
                       </button>
                       <span className="text-xs text-slate-500">
-                        Opens WhatsApp with your details pre-filled
+                        Saves your registration and opens WhatsApp pre-filled
                       </span>
                     </div>
                   </form>

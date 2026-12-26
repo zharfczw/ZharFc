@@ -125,17 +125,19 @@
       "type": "object",
       "properties": {
         "fullName": { "type": "string", "minLength": 2, "maxLength": 100 },
-        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 120 },
-        "phone": { "type": "string", "minLength": 5, "maxLength": 40 },
+        "age": { "type": "number" },
+        "email": { "type": "string", "format": "email", "minLength": 0, "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 0, "maxLength": 40 },
         "preferredPosition": { "type": "string", "enum": ["GK", "DEF", "MID", "FWD"] },
         "experienceLevel": { "type": "string", "enum": ["beginner", "recreational", "competitive", "semi_pro"] },
         "availabilityNotes": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "source": { "type": "string", "enum": ["whatsapp", "web"] },
         "status": { "type": "string", "enum": ["new", "invited", "waitlisted", "declined", "promoted"] },
         "adminNotes": { "type": "string", "minLength": 0, "maxLength": 400 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["fullName", "email", "phone", "preferredPosition", "experienceLevel", "status", "createdAt", "updatedAt"]
+      "required": ["fullName", "preferredPosition", "status", "createdAt", "updatedAt"]
     },
     "ChecklistItem": {
       "title": "ChecklistItem",

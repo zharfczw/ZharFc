@@ -5,10 +5,17 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { AdminDashboard } from './components/AdminDashboard';
+import { AdminLoginGate } from './components/AdminLoginGate';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { HistoryPage } from './components/HistoryPage';
 import { PublicSite } from './components/PublicSite';
 import { Toast, type ToastMessage } from './components/Toast';
+import {
+  logoutAdmin,
+  setOnAdminUnauthorized,
+  type AdminAuthSource,
+  type AdminSessionResult,
+} from './lib/adminAuth';
 import {
   fetchPublicClubProfile,
   fetchPublicSquad,
@@ -17,6 +24,7 @@ import {
   fetchVisibleHistory,
   fetchVisibleLeadership,
   fetchVisibleSponsors,
+  invalidateClubDataCaches,
 } from './lib/data';
 import {
   loadLocalGalleryPhotos,
@@ -62,9 +70,21 @@ export default function App() {
   const [localSquadPhotos, setLocalSquadPhotos] = useState<Record<string, string>>({});
 
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [adminSession, setAdminSession] = useState<{
+    username: string;
+    source: Exclude<AdminAuthSource, 'none'>;
+  } | null>(null);
 
   const notify = useCallback((kind: 'success' | 'error', text: string) => {
     setToast({ id: Date.now(), kind, text });
+  }, []);
+
+  useEffect(() => {
+    setOnAdminUnauthorized(() => {
+      setAdminSession(null);
+      invalidateClubDataCaches();
+    });
+    return () => setOnAdminUnauthorized(null);
   }, []);
 
   const refreshLocalMemberPhotos = useCallback(async () => {
@@ -168,6 +188,26 @@ export default function App() {
     setProfile(nextProfile);
   }, []);
 
+  const handleAdminAuthenticated = useCallback(
+    (session: AdminSessionResult) => {
+      invalidateClubDataCaches();
+      setAdminSession({ username: session.username, source: session.source });
+      notify('success', `Signed in as ${session.username}.`);
+    },
+    [notify],
+  );
+
+  const handleAdminSignOut = useCallback(async () => {
+    await logoutAdmin();
+    invalidateClubDataCaches();
+    setAdminSession(null);
+    notify('success', 'Signed out of Admin Hub.');
+  }, [notify]);
+
+  const handleAdminIdentityUpdated = useCallback((username: string) => {
+    setAdminSession((prev) => (prev ? { ...prev, username } : prev));
+  }, []);
+
   const visibleLocalGallery = localGalleryItems.filter((item) => item.visible);
   const combinedPublicGallery = [...visibleLocalGallery, ...gallery].sort(
     (a, b) => (b.takenDate || '').localeCompare(a.takenDate || '') || a.title.localeCompare(b.title),
@@ -176,20 +216,34 @@ export default function App() {
   return (
     <ErrorBoundary>
       {route === 'admin' ? (
-        <AdminDashboard
-          profile={profile}
-          localCrestUrl={localCrestUrl}
-          localGalleryItems={localGalleryItems}
-          localLeadershipPhotos={localLeadershipPhotos}
-          localSquadPhotos={localSquadPhotos}
-          onProfileUpdated={handleProfileUpdated}
-          onLocalCrestChanged={setLocalCrestUrl}
-          onRefreshLocalGallery={refreshLocalGallery}
-          onRefreshLocalMemberPhotos={refreshLocalMemberPhotos}
-          onPublicDataChanged={loadPublicData}
-          onViewPublicSite={openPublicView}
-          onNotify={notify}
-        />
+        adminSession ? (
+          <AdminDashboard
+            profile={profile}
+            adminUsername={adminSession.username}
+            authSource={adminSession.source}
+            localCrestUrl={localCrestUrl}
+            localGalleryItems={localGalleryItems}
+            localLeadershipPhotos={localLeadershipPhotos}
+            localSquadPhotos={localSquadPhotos}
+            onProfileUpdated={handleProfileUpdated}
+            onAdminUsernameUpdated={handleAdminIdentityUpdated}
+            onLocalCrestChanged={setLocalCrestUrl}
+            onRefreshLocalGallery={refreshLocalGallery}
+            onRefreshLocalMemberPhotos={refreshLocalMemberPhotos}
+            onPublicDataChanged={loadPublicData}
+            onViewPublicSite={openPublicView}
+            onSignOut={() => void handleAdminSignOut()}
+            onNotify={notify}
+          />
+        ) : (
+          <AdminLoginGate
+            clubName={profile.name}
+            clubShortName={profile.shortName}
+            crestUrl={localCrestUrl || profile.crestUrl}
+            onAuthenticated={handleAdminAuthenticated}
+            onBackToSite={openPublicView}
+          />
+        )
       ) : route === 'history' ? (
         <HistoryPage
           profile={profile}

@@ -6,6 +6,7 @@ import {
   History,
   Images,
   LayoutDashboard,
+  LogOut,
   Menu,
   RefreshCw,
   Settings,
@@ -55,16 +56,20 @@ import type {
 
 interface AdminDashboardProps {
   profile: ClubProfile;
+  adminUsername: string;
+  authSource: 'env' | 'claimed';
   localCrestUrl: string;
   localGalleryItems: GalleryItemRecord[];
   localLeadershipPhotos: Record<string, string>;
   localSquadPhotos: Record<string, string>;
   onProfileUpdated: (nextProfile: ClubProfile) => void;
+  onAdminUsernameUpdated: (username: string) => void;
   onLocalCrestChanged: (dataUrl: string) => void;
   onRefreshLocalGallery: () => Promise<void>;
   onRefreshLocalMemberPhotos: () => Promise<void>;
   onPublicDataChanged: () => Promise<void>;
   onViewPublicSite: () => void;
+  onSignOut: () => void;
   onNotify: (kind: 'success' | 'error', text: string) => void;
 }
 
@@ -82,16 +87,20 @@ const NAV_ITEMS: Array<{ id: AdminTab; label: string; icon: typeof LayoutDashboa
 
 export function AdminDashboard({
   profile,
+  adminUsername,
+  authSource,
   localCrestUrl,
   localGalleryItems,
   localLeadershipPhotos,
   localSquadPhotos,
   onProfileUpdated,
+  onAdminUsernameUpdated,
   onLocalCrestChanged,
   onRefreshLocalGallery,
   onRefreshLocalMemberPhotos,
   onPublicDataChanged,
   onViewPublicSite,
+  onSignOut,
   onNotify,
 }: AdminDashboardProps) {
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
@@ -281,11 +290,21 @@ export function AdminDashboard({
           <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>Public Website</span>
         </button>
+        <button
+          type="button"
+          onClick={onSignOut}
+          className="w-full flex items-center gap-2.5 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-red-50 hover:text-red-700 rounded-lg transition-colors whitespace-nowrap"
+        >
+          <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>Sign Out</span>
+        </button>
         <div className="pt-2 px-3">
           <p className="text-xs font-medium text-slate-800 truncate">
+            {adminUsername}
+          </p>
+          <p className="text-[11px] text-slate-500 truncate">
             {profile.shortName || 'Zhar FC'} Admin Hub
           </p>
-          <p className="text-[11px] text-slate-500 truncate">Saved in this browser</p>
         </div>
       </div>
     </div>
@@ -444,9 +463,12 @@ export function AdminDashboard({
           ) : (
             <SettingsView
               profile={profile}
+              adminUsername={adminUsername}
+              authSource={authSource}
               localCrestUrl={localCrestUrl}
               sponsors={sponsors}
               onRefresh={handleRefreshAndSyncPublic}
+              onAdminUsernameUpdated={onAdminUsernameUpdated}
               onLocalCrestChanged={onLocalCrestChanged}
               onNotify={onNotify}
             />

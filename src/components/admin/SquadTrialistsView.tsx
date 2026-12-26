@@ -423,7 +423,14 @@ export function SquadTrialistsView({
                   {filteredTrialists.map((t) => (
                     <tr key={t.id} className="hover:bg-slate-50 transition-colors">
                       <td className="py-3 pl-5 pr-3">
-                        <p className="font-medium text-slate-900">{t.fullName}</p>
+                        <p className="font-medium text-slate-900">
+                          {t.fullName}
+                          {typeof t.age === 'number' && (
+                            <span className="ml-2 font-mono text-xs font-normal text-slate-500 tabular-nums">
+                              Age {t.age}
+                            </span>
+                          )}
+                        </p>
                         {t.availabilityNotes && (
                           <p className="mt-0.5 text-xs text-slate-500 max-w-xs truncate">
                             {t.availabilityNotes}
@@ -434,11 +441,17 @@ export function SquadTrialistsView({
                         {POSITION_LABELS[t.preferredPosition]}
                       </td>
                       <td className="py-3 px-3 text-xs text-slate-600 whitespace-nowrap">
-                        {EXPERIENCE_LABELS[t.experienceLevel]}
+                        {t.source === 'whatsapp' && !t.email ? 'WhatsApp' : EXPERIENCE_LABELS[t.experienceLevel]}
                       </td>
                       <td className="py-3 px-3 text-xs text-slate-600">
-                        <p>{t.email}</p>
-                        <p className="text-slate-400 tabular-nums">{t.phone}</p>
+                        {t.email || t.phone ? (
+                          <>
+                            {t.email && <p>{t.email}</p>}
+                            {t.phone && <p className="text-slate-400 tabular-nums">{t.phone}</p>}
+                          </>
+                        ) : (
+                          <span className="text-slate-400">Via WhatsApp</span>
+                        )}
                       </td>
                       <td className="py-3 px-3 whitespace-nowrap">
                         <select
