@@ -1,0 +1,275 @@
+{
+  "entities": {
+    "ClubProfile": {
+      "title": "ClubProfile",
+      "description": "Publicly visible branding, ground details, motto, and registration status for Zhar Football Club.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "shortName": { "type": "string", "minLength": 2, "maxLength": 30 },
+        "nickname": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "motto": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "foundedYear": { "type": "number" },
+        "city": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "homeGround": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "league": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "tagline": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "mission": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "trainingSchedule": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "contactEmail": { "type": "string", "format": "email", "minLength": 3, "maxLength": 120 },
+        "contactPhone": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "whatsappNumber": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "groundAddress": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "officeHours": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "crestUrl": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "trialsOpen": { "type": "boolean" },
+        "trialBannerText": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "instagramUrl": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "facebookUrl": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "xUrl": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "tiktokUrl": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "shortName", "foundedYear", "contactEmail", "trialsOpen", "updatedAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized club administrator or coach allowlist entry keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 120 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "role": { "type": "string", "enum": ["founder", "coach", "treasurer"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "Fixture": {
+      "title": "Fixture",
+      "description": "Match or training session record with optional public visibility and final score.",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["match", "training"] },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "opponent": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "competition": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "dateTime": { "type": "string", "minLength": 8, "maxLength": 40 },
+        "venue": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "homeAway": { "type": "string", "enum": ["home", "away", "neutral"] },
+        "status": { "type": "string", "enum": ["scheduled", "completed", "cancelled"] },
+        "homeScore": { "type": "number" },
+        "awayScore": { "type": "number" },
+        "published": { "type": "boolean" },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["type", "title", "dateTime", "venue", "homeAway", "status", "published", "createdAt", "updatedAt"]
+    },
+    "Sponsor": {
+      "title": "Sponsor",
+      "description": "Club sponsor or community partner record.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "tier": { "type": "string", "enum": ["principal", "kit", "community"] },
+        "websiteUrl": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "contribution": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "visible": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "tier", "visible", "createdAt", "updatedAt"]
+    },
+    "SquadPublic": {
+      "title": "SquadPublic",
+      "description": "Non-PII public squad profile displaying name, position, and jersey number.",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "position": { "type": "string", "enum": ["GK", "DEF", "MID", "FWD"] },
+        "jerseyNumber": { "type": "number" },
+        "isCaptain": { "type": "boolean" },
+        "photoUrl": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["displayName", "position", "jerseyNumber", "isCaptain", "createdAt", "updatedAt"]
+    },
+    "PlayerPrivate": {
+      "title": "PlayerPrivate",
+      "description": "Admin-only squad roster record containing private contact info, availability, and dues status.",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "position": { "type": "string", "enum": ["GK", "DEF", "MID", "FWD"] },
+        "jerseyNumber": { "type": "number" },
+        "isCaptain": { "type": "boolean" },
+        "availability": { "type": "string", "enum": ["available", "injured", "unavailable"] },
+        "duesStatus": { "type": "string", "enum": ["paid", "pending", "overdue"] },
+        "emergencyContact": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "publicDocId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "photoUrl": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fullName", "email", "position", "jerseyNumber", "isCaptain", "availability", "duesStatus", "createdAt", "updatedAt"]
+    },
+    "Trialist": {
+      "title": "Trialist",
+      "description": "Prospective player trial registration submitted from the public website. Write-only for public visitors; admin-only read/manage.",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 5, "maxLength": 40 },
+        "preferredPosition": { "type": "string", "enum": ["GK", "DEF", "MID", "FWD"] },
+        "experienceLevel": { "type": "string", "enum": ["beginner", "recreational", "competitive", "semi_pro"] },
+        "availabilityNotes": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "status": { "type": "string", "enum": ["new", "invited", "waitlisted", "declined", "promoted"] },
+        "adminNotes": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fullName", "email", "phone", "preferredPosition", "experienceLevel", "status", "createdAt", "updatedAt"]
+    },
+    "ChecklistItem": {
+      "title": "ChecklistItem",
+      "description": "Step-by-step club founding milestone or operational task.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "category": { "type": "string", "enum": ["governance", "facilities", "kit", "league", "community"] },
+        "priority": { "type": "string", "enum": ["high", "medium", "low"] },
+        "owner": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "dueDate": { "type": "string", "minLength": 0, "maxLength": 20 },
+        "status": { "type": "string", "enum": ["todo", "in_progress", "done"] },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "priority", "status", "createdAt", "updatedAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Club budget ledger entry for income (dues, sponsorship) or expenses (pitch hire, kit, fees).",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "kind": { "type": "string", "enum": ["income", "expense"] },
+        "category": { "type": "string", "enum": ["dues", "sponsorship", "fundraising", "pitch_hire", "kit_equipment", "league_fees", "referee", "other"] },
+        "amount": { "type": "number" },
+        "date": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "status": { "type": "string", "enum": ["cleared", "pending"] },
+        "reference": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "kind", "category", "amount", "date", "status", "createdAt", "updatedAt"]
+    },
+    "GalleryItem": {
+      "title": "GalleryItem",
+      "description": "Club gallery photo metadata referencing a hosted or bundled asset URL.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "caption": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "category": { "type": "string", "enum": ["matchday", "training", "kit", "grounds", "community"] },
+        "imageUrl": { "type": "string", "minLength": 5, "maxLength": 300 },
+        "takenDate": { "type": "string", "minLength": 0, "maxLength": 20 },
+        "visible": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "imageUrl", "visible", "createdAt", "updatedAt"]
+    },
+    "HistoryMilestone": {
+      "title": "HistoryMilestone",
+      "description": "Club history timeline milestone shown on the public History page.",
+      "type": "object",
+      "properties": {
+        "year": { "type": "number" },
+        "dateLabel": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["founding", "matches", "squad", "community", "honors"] },
+        "summary": { "type": "string", "minLength": 5, "maxLength": 600 },
+        "visible": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["year", "dateLabel", "title", "category", "summary", "visible", "createdAt", "updatedAt"]
+    },
+    "LeadershipMember": {
+      "title": "LeadershipMember",
+      "description": "Non-PII public profile for Zhar FC executive committee members and coaching or club staff.",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "roleTitle": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "group": { "type": "string", "enum": ["executive", "staff"] },
+        "bio": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "photoUrl": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "sortOrder": { "type": "number" },
+        "visible": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fullName", "roleTitle", "group", "sortOrder", "visible", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/clubProfile/{profileId}": {
+      "schema": { "$ref": "#/entities/ClubProfile" },
+      "description": "Singleton club configuration at /clubProfile/main. Public read, admin write."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "RBAC allowlist for club admins and coaches keyed by UID."
+    },
+    "/fixtures/{fixtureId}": {
+      "schema": { "$ref": "#/entities/Fixture" },
+      "description": "Scheduled matches and training sessions. Public read only when published == true; admin full CRUD."
+    },
+    "/sponsors/{sponsorId}": {
+      "schema": { "$ref": "#/entities/Sponsor" },
+      "description": "Club sponsors and partners. Public read only when visible == true; admin full CRUD."
+    },
+    "/squadPublic/{playerId}": {
+      "schema": { "$ref": "#/entities/SquadPublic" },
+      "description": "Public non-PII squad listing (name, position, jersey number, captain flag)."
+    },
+    "/players/{playerId}": {
+      "schema": { "$ref": "#/entities/PlayerPrivate" },
+      "description": "Private admin-only squad roster with emails, phone numbers, emergency contacts, and dues status."
+    },
+    "/trialists/{trialistId}": {
+      "schema": { "$ref": "#/entities/Trialist" },
+      "description": "Public write-only trial registration submissions. Strictly admin-only read/update/delete."
+    },
+    "/checklist/{itemId}": {
+      "schema": { "$ref": "#/entities/ChecklistItem" },
+      "description": "Private admin-only club founding roadmap checklist items."
+    },
+    "/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Private admin-only club financial ledger entries."
+    },
+    "/gallery/{photoId}": {
+      "schema": { "$ref": "#/entities/GalleryItem" },
+      "description": "Club gallery photo metadata. Public read/list only when visible == true; admin full CRUD."
+    },
+    "/history/{entryId}": {
+      "schema": { "$ref": "#/entities/HistoryMilestone" },
+      "description": "Club history timeline milestones. Public read/list only when visible == true; admin full CRUD."
+    },
+    "/leadership/{memberId}": {
+      "schema": { "$ref": "#/entities/LeadershipMember" },
+      "description": "Non-PII executive committee members and coaching/club staff profiles. Public read/list only when visible == true; admin full CRUD."
+    }
+  }
+}

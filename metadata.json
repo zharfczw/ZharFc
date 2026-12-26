@@ -1,0 +1,6 @@
+{
+  "name": "Zhar FC — Club Hub",
+  "description": "Public website and private admin operations hub for Zhar Football Club (The Sapphire Pride).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
