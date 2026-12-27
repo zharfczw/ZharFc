@@ -29,12 +29,14 @@ export type AdminRole = 'founder' | 'coach' | 'treasurer';
 export type GalleryCategory = 'matchday' | 'training' | 'kit' | 'grounds' | 'community';
 export type HistoryCategory = 'founding' | 'matches' | 'squad' | 'community' | 'honors';
 export type LeadershipGroup = 'executive' | 'staff';
+export type StoreCategory = 'kits' | 'training' | 'accessories';
 
 export const CLUB_ASSETS = {
   heroPitch: '/src/assets/images/zhar_hero_pitch_1798286503930.jpg',
   trainingSession: '/src/assets/images/zhar_training_session_1798286503269.jpg',
   sapphireKit: '/src/assets/images/zhar_sapphire_kit_1798286558844.jpg',
   homeGround: '/src/assets/images/zhar_home_ground_1798286507124.jpg',
+  kitShowcase: '/src/assets/images/zhar_kit_showcase_1798286503323.jpg',
 } as const;
 
 export const VALIDATION_LIMITS = {
@@ -97,6 +99,8 @@ export interface ClubProfile {
   groundAddress: string;
   officeHours: string;
   crestUrl: string;
+  showAboutTrainingImage?: boolean;
+  showAboutKitImage?: boolean;
   trialsOpen: boolean;
   trialBannerText: string;
   instagramUrl: string;
@@ -125,6 +129,8 @@ export const DEFAULT_CLUB_PROFILE: ClubProfile = {
   groundAddress: '',
   officeHours: 'Mon – Fri · 09:00 – 18:00',
   crestUrl: '',
+  showAboutTrainingImage: true,
+  showAboutKitImage: true,
   trialsOpen: true,
   trialBannerText: 'Open trials for our founding 2026 squad are now accepting registrations across all positions.',
   instagramUrl: '',
@@ -574,3 +580,67 @@ export function sanitizeIdSegment(prefix: string): string {
   const ts = Date.now().toString(36);
   return `${prefix}_${ts}_${random}`.replace(/[^a-zA-Z0-9_-]/g, '');
 }
+
+export interface StoreProductRecord {
+  id: string;
+  name: string;
+  category: StoreCategory;
+  price: number;
+  sizes: string[];
+  description: string;
+  imageUrl: string;
+  inStock: boolean;
+  visible: boolean;
+  createdAt?: TimestampLike;
+  updatedAt?: TimestampLike;
+}
+
+export const STORE_CATEGORY_LABELS: Record<StoreCategory, string> = {
+  kits: 'Match Kits',
+  training: 'Training',
+  accessories: 'Accessories',
+};
+
+export const STARTER_STORE_PRODUCTS: Array<Omit<StoreProductRecord, 'id' | 'createdAt' | 'updatedAt'>> = [
+  {
+    name: '2026 Home Match Shirt',
+    category: 'kits',
+    price: 35,
+    sizes: ['S', 'M', 'L', 'XL'],
+    description: 'Royal sapphire blue match jersey with heritage gold trim and breathable athletic knit.',
+    imageUrl: CLUB_ASSETS.sapphireKit,
+    inStock: true,
+    visible: true,
+  },
+  {
+    name: 'Supporter Edition Kit',
+    category: 'kits',
+    price: 28,
+    sizes: ['S', 'M', 'L', 'XL', 'XXL'],
+    description: 'Relaxed everyday cut featuring the founding Zhar FC colors for matchday support.',
+    imageUrl: CLUB_ASSETS.kitShowcase,
+    inStock: true,
+    visible: true,
+  },
+  {
+    name: 'Morning Training Top',
+    category: 'training',
+    price: 22,
+    sizes: ['S', 'M', 'L', 'XL'],
+    description: 'Lightweight moisture-wicking session shirt built for high-tempo drills.',
+    imageUrl: CLUB_ASSETS.trainingSession,
+    inStock: true,
+    visible: true,
+  },
+  {
+    name: 'Matchday Club Scarf',
+    category: 'accessories',
+    price: 15,
+    sizes: ['One Size'],
+    description: 'Woven royal sapphire and heritage gold supporter scarf for home and away fixtures.',
+    imageUrl: CLUB_ASSETS.heroPitch,
+    inStock: true,
+    visible: true,
+  },
+];
+

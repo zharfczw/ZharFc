@@ -9,6 +9,7 @@ import { AdminLoginGate } from './components/AdminLoginGate';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { HistoryPage } from './components/HistoryPage';
 import { PublicSite } from './components/PublicSite';
+import { StorePage } from './components/StorePage';
 import { Toast, type ToastMessage } from './components/Toast';
 import {
   logoutAdmin,
@@ -21,6 +22,7 @@ import {
   fetchVisibleGallery,
   fetchVisibleHistory,
   fetchVisibleLeadership,
+  fetchVisibleProducts,
   fetchVisibleSponsors,
 } from './lib/data';
 import {
@@ -37,13 +39,15 @@ import {
   type LeadershipMemberRecord,
   type SponsorRecord,
   type SquadPublicRecord,
+  type StoreProductRecord,
 } from './lib/types';
 
-type AppRoute = 'public' | 'history' | 'admin';
+type AppRoute = 'public' | 'history' | 'store' | 'admin';
 
 function readRoute(): AppRoute {
   if (window.location.hash === '#admin' || window.location.pathname === '/admin') return 'admin';
   if (window.location.hash === '#history' || window.location.pathname === '/history') return 'history';
+  if (window.location.hash === '#store' || window.location.pathname === '/store') return 'store';
   return 'public';
 }
 
@@ -59,12 +63,15 @@ export default function App() {
   const [gallery, setGallery] = useState<GalleryItemRecord[]>([]);
   const [history, setHistory] = useState<HistoryMilestoneRecord[]>([]);
   const [leadership, setLeadership] = useState<LeadershipMemberRecord[]>([]);
+  const [products, setProducts] = useState<StoreProductRecord[]>([]);
 
   // Unaltered pixel-exact local media (IndexedDB)
   const [localCrestUrl, setLocalCrestUrl] = useState('');
   const [localGalleryItems, setLocalGalleryItems] = useState<GalleryItemRecord[]>([]);
   const [localLeadershipPhotos, setLocalLeadershipPhotos] = useState<Record<string, string>>({});
   const [localSquadPhotos, setLocalSquadPhotos] = useState<Record<string, string>>({});
+  const [localAboutPhotos, setLocalAboutPhotos] = useState<Record<string, string>>({});
+  const [localProductPhotos, setLocalProductPhotos] = useState<Record<string, string>>({});
 
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [adminSession, setAdminSession] = useState<AdminSessionResult | null>(null);
@@ -74,12 +81,16 @@ export default function App() {
   }, []);
 
   const refreshLocalMemberPhotos = useCallback(async () => {
-    const [leadMap, squadMap] = await Promise.all([
+    const [leadMap, squadMap, aboutMap, storeMap] = await Promise.all([
       loadLocalMemberPhotos('leadership'),
       loadLocalMemberPhotos('squad'),
+      loadLocalMemberPhotos('about'),
+      loadLocalMemberPhotos('store'),
     ]);
     setLocalLeadershipPhotos(leadMap);
     setLocalSquadPhotos(squadMap);
+    setLocalAboutPhotos(aboutMap);
+    setLocalProductPhotos(storeMap);
   }, []);
 
   const refreshLocalGallery = useCallback(async () => {
@@ -108,6 +119,7 @@ export default function App() {
         nextGallery,
         nextHistory,
         nextLeadership,
+        nextProducts,
       ] = await Promise.all([
         fetchPublicClubProfile(),
         fetchPublishedFixtures(),
@@ -116,6 +128,7 @@ export default function App() {
         fetchVisibleGallery(),
         fetchVisibleHistory(),
         fetchVisibleLeadership(),
+        fetchVisibleProducts(),
       ]);
       setProfile(nextProfile);
       setFixtures(nextFixtures);
@@ -124,6 +137,7 @@ export default function App() {
       setGallery(nextGallery);
       setHistory(nextHistory);
       setLeadership(nextLeadership);
+      setProducts(nextProducts);
     } catch (err) {
       console.error('Failed to load club data:', err);
     } finally {
@@ -153,6 +167,12 @@ export default function App() {
   function openHistoryView() {
     window.location.hash = '#history';
     setRoute('history');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+
+  function openStoreView() {
+    window.location.hash = '#store';
+    setRoute('store');
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
@@ -208,6 +228,8 @@ export default function App() {
             localGalleryItems={localGalleryItems}
             localLeadershipPhotos={localLeadershipPhotos}
             localSquadPhotos={localSquadPhotos}
+            localAboutPhotos={localAboutPhotos}
+            localProductPhotos={localProductPhotos}
             onProfileUpdated={handleProfileUpdated}
             onAdminUsernameUpdated={handleAdminIdentityUpdated}
             onLocalCrestChanged={setLocalCrestUrl}
@@ -233,6 +255,19 @@ export default function App() {
           localCrestUrl={localCrestUrl}
           history={history}
           onBackHome={openPublicView}
+          onOpenStore={openStoreView}
+          onOpenTrials={() => openSectionOnHome('trials')}
+          onOpenContact={() => openSectionOnHome('contact')}
+          onOpenAdmin={openAdminView}
+        />
+      ) : route === 'store' ? (
+        <StorePage
+          profile={profile}
+          localCrestUrl={localCrestUrl}
+          products={products}
+          localProductPhotos={localProductPhotos}
+          onBackHome={openPublicView}
+          onOpenHistory={openHistoryView}
           onOpenTrials={() => openSectionOnHome('trials')}
           onOpenContact={() => openSectionOnHome('contact')}
           onOpenAdmin={openAdminView}
@@ -241,6 +276,7 @@ export default function App() {
         <PublicSite
           profile={profile}
           localCrestUrl={localCrestUrl}
+          localAboutPhotos={localAboutPhotos}
           fixtures={fixtures}
           sponsors={sponsors}
           squad={squad}
@@ -250,6 +286,7 @@ export default function App() {
           gallery={combinedPublicGallery}
           loading={publicLoading}
           onOpenHistory={openHistoryView}
+          onOpenStore={openStoreView}
           onOpenAdmin={openAdminView}
         />
       )}

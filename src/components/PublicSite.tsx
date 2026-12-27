@@ -26,6 +26,7 @@ import {
 interface PublicSiteProps {
   profile: ClubProfile;
   localCrestUrl: string;
+  localAboutPhotos: Record<string, string>;
   fixtures: FixtureRecord[];
   sponsors: SponsorRecord[];
   squad: SquadPublicRecord[];
@@ -35,6 +36,7 @@ interface PublicSiteProps {
   gallery: GalleryItemRecord[];
   loading: boolean;
   onOpenHistory: () => void;
+  onOpenStore: () => void;
   onOpenAdmin: () => void;
 }
 
@@ -57,6 +59,7 @@ function getMemberInitials(name: string): string {
 export function PublicSite({
   profile,
   localCrestUrl,
+  localAboutPhotos,
   fixtures,
   sponsors,
   squad,
@@ -66,6 +69,7 @@ export function PublicSite({
   gallery,
   loading,
   onOpenHistory,
+  onOpenStore,
   onOpenAdmin,
 }: PublicSiteProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -265,6 +269,13 @@ export function PublicSite({
             </a>
             <button
               type="button"
+              onClick={onOpenStore}
+              className="hover:text-sapphire-800 transition-colors whitespace-nowrap shrink-0"
+            >
+              Store
+            </button>
+            <button
+              type="button"
               onClick={onOpenHistory}
               className="hover:text-sapphire-800 transition-colors whitespace-nowrap shrink-0"
             >
@@ -330,6 +341,16 @@ export function PublicSite({
             >
               Gallery
             </a>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                onOpenStore();
+              }}
+              className="py-1.5 text-left text-sm font-medium text-slate-700"
+            >
+              Club Store
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -596,14 +617,16 @@ export function PublicSite({
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <div className="lg:col-span-2 bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col">
-                <div className="aspect-[16/9] w-full bg-slate-100 overflow-hidden">
-                  <ImageWithFallback
-                    src={CLUB_ASSETS.trainingSession}
-                    alt="Zhar FC players training with passing drills in morning light"
-                    className="w-full h-full object-cover"
-                    fallbackLabel="Squad Training"
-                  />
-                </div>
+                {profile.showAboutTrainingImage !== false && (
+                  <div className="aspect-[16/9] w-full bg-slate-100 overflow-hidden">
+                    <ImageWithFallback
+                      src={localAboutPhotos.training || CLUB_ASSETS.trainingSession}
+                      alt="Zhar FC players training with passing drills in morning light"
+                      className="w-full h-full object-cover"
+                      fallbackLabel="Squad Training"
+                    />
+                  </div>
+                )}
                 <div className="p-6 sm:p-8 flex-1 flex flex-col justify-between">
                   <p className="text-base text-slate-700 leading-relaxed max-w-[68ch]">
                     {profile.mission}
@@ -619,14 +642,16 @@ export function PublicSite({
               </div>
 
               <div className="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col">
-                <div className="aspect-[4/3] w-full bg-slate-100 overflow-hidden">
-                  <ImageWithFallback
-                    src={CLUB_ASSETS.sapphireKit}
-                    alt="Royal sapphire blue and gold soccer jersey beside a classic football"
-                    className="w-full h-full object-cover"
-                    fallbackLabel="Sapphire & Gold Kit"
-                  />
-                </div>
+                {profile.showAboutKitImage !== false && (
+                  <div className="aspect-[4/3] w-full bg-slate-100 overflow-hidden">
+                    <ImageWithFallback
+                      src={localAboutPhotos.kit || CLUB_ASSETS.sapphireKit}
+                      alt="Royal sapphire blue and gold soccer jersey beside a classic football"
+                      className="w-full h-full object-cover"
+                      fallbackLabel="Sapphire & Gold Kit"
+                    />
+                  </div>
+                )}
                 <div className="p-6 flex-1 flex flex-col justify-between">
                   <div>
                     <h3 className="font-display text-lg font-semibold text-slate-900">
@@ -1488,6 +1513,13 @@ export function PublicSite({
             <a href="#gallery" className="hover:text-slate-900 transition-colors">
               Gallery
             </a>
+            <button
+              type="button"
+              onClick={onOpenStore}
+              className="hover:text-slate-900 transition-colors"
+            >
+              Store
+            </button>
             <button
               type="button"
               onClick={onOpenHistory}

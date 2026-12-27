@@ -7,7 +7,7 @@ const STORE_CREST = 'crest';
 const STORE_GALLERY = 'local_gallery';
 const STORE_MEMBER_PHOTOS = 'member_photos';
 
-export type MemberPhotoScope = 'leadership' | 'squad';
+export type MemberPhotoScope = 'leadership' | 'squad' | 'about' | 'store';
 
 export interface LocalGalleryPhoto {
   id: string;

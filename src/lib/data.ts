@@ -4,6 +4,7 @@ import {
   STARTER_GALLERY_ITEMS,
   STARTER_HISTORY_MILESTONES,
   STARTER_ROADMAP_ITEMS,
+  STARTER_STORE_PRODUCTS,
   VALIDATION_LIMITS,
   type ChecklistItemRecord,
   type ClubProfile,
@@ -15,6 +16,7 @@ import {
   type Position,
   type SponsorRecord,
   type SquadPublicRecord,
+  type StoreProductRecord,
   type TransactionRecord,
   type TrialistRecord,
 } from './types';
@@ -33,6 +35,7 @@ interface LocalStore {
   gallery: GalleryItemRecord[];
   history: HistoryMilestoneRecord[];
   leadership: LeadershipMemberRecord[];
+  products: StoreProductRecord[];
 }
 
 function emptyStore(): LocalStore {
@@ -48,6 +51,7 @@ function emptyStore(): LocalStore {
     gallery: [],
     history: [],
     leadership: [],
+    products: [],
   };
 }
 
@@ -72,6 +76,7 @@ function readStore(): LocalStore {
       gallery: Array.isArray(parsed.gallery) ? parsed.gallery : [],
       history: Array.isArray(parsed.history) ? parsed.history : [],
       leadership: Array.isArray(parsed.leadership) ? parsed.leadership : [],
+      products: Array.isArray(parsed.products) ? parsed.products : [],
     };
   } catch {
     return emptyStore();
@@ -130,6 +135,12 @@ export async function fetchVisibleLeadership(): Promise<LeadershipMemberRecord[]
   return readStore()
     .leadership.filter((m) => m.visible)
     .sort((a, b) => a.sortOrder - b.sortOrder || a.fullName.localeCompare(b.fullName));
+}
+
+export async function fetchVisibleProducts(): Promise<StoreProductRecord[]> {
+  return readStore()
+    .products.filter((p) => p.visible)
+    .sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
 }
 
 // Public write-only trial registration saved locally for Admin Hub review
@@ -217,6 +228,12 @@ export async function fetchAllLeadershipAdmin(): Promise<LeadershipMemberRecord[
     );
 }
 
+export async function fetchAllProductsAdmin(): Promise<StoreProductRecord[]> {
+  return readStore()
+    .products.slice()
+    .sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
+}
+
 // Club Profile Save
 export async function saveClubProfile(profile: ClubProfile): Promise<void> {
   const name = clamp(profile.name, VALIDATION_LIMITS.clubNameMax);
@@ -249,6 +266,8 @@ export async function saveClubProfile(profile: ClubProfile): Promise<void> {
     groundAddress: clamp(profile.groundAddress || '', VALIDATION_LIMITS.groundAddressMax),
     officeHours: clamp(profile.officeHours || '', VALIDATION_LIMITS.officeHoursMax),
     crestUrl: clamp(profile.crestUrl, VALIDATION_LIMITS.crestUrlMax),
+    showAboutTrainingImage: profile.showAboutTrainingImage !== false,
+    showAboutKitImage: profile.showAboutKitImage !== false,
     trialsOpen: Boolean(profile.trialsOpen),
     trialBannerText: clamp(profile.trialBannerText, VALIDATION_LIMITS.trialBannerMax),
     instagramUrl: clamp(profile.instagramUrl || '', VALIDATION_LIMITS.urlMax),
@@ -256,6 +275,78 @@ export async function saveClubProfile(profile: ClubProfile): Promise<void> {
     xUrl: clamp(profile.xUrl || '', VALIDATION_LIMITS.urlMax),
     tiktokUrl: clamp(profile.tiktokUrl || '', VALIDATION_LIMITS.urlMax),
   };
+  writeStore(store);
+}
+
+// Store Products CRUD
+export async function saveStoreProduct(
+  input: Omit<StoreProductRecord, 'id' | 'createdAt' | 'updatedAt'>,
+  existingId?: string,
+): Promise<string> {
+  const id = existingId || sanitizeIdSegment('prod');
+  const name = clamp(input.name, 100);
+  const price = Math.round(Number(input.price) * 100) / 100;
+  const imageUrl = clamp(input.imageUrl || '', VALIDATION_LIMITS.crestUrlMax);
+  const sizes = (Array.isArray(input.sizes) ? input.sizes : [])
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 10);
+
+  if (name.length < 2) throw new Error('Product name must be at least 2 characters.');
+  if (!Number.isFinite(price) || price <= 0) throw new Error('Price must be greater than zero.');
+  if (
+    imageUrl &&
+    !imageUrl.startsWith('http://') &&
+    !imageUrl.startsWith('https://') &&
+    !imageUrl.startsWith('/src/assets/')
+  ) {
+    throw new Error('Image URL must start with https:// or be left blank.');
+  }
+
+  const store = readStore();
+  const next: StoreProductRecord = {
+    id,
+    name,
+    category: input.category,
+    price,
+    sizes: sizes.length > 0 ? sizes : ['One Size'],
+    description: clamp(input.description || '', 400),
+    imageUrl,
+    inStock: Boolean(input.inStock),
+    visible: Boolean(input.visible),
+  };
+
+  const idx = store.products.findIndex((p) => p.id === id);
+  if (idx >= 0) store.products[idx] = next;
+  else store.products.push(next);
+  writeStore(store);
+  return id;
+}
+
+export async function deleteStoreProduct(id: string): Promise<void> {
+  const store = readStore();
+  store.products = store.products.filter((p) => p.id !== id);
+  writeStore(store);
+}
+
+export async function loadStarterStoreProducts(): Promise<void> {
+  const store = readStore();
+  STARTER_STORE_PRODUCTS.forEach((item, index) => {
+    const id = `store_item_${index + 1}`;
+    if (!store.products.some((p) => p.id === id)) {
+      store.products.push({
+        id,
+        name: item.name,
+        category: item.category,
+        price: item.price,
+        sizes: item.sizes,
+        description: item.description,
+        imageUrl: item.imageUrl,
+        inStock: item.inStock,
+        visible: item.visible,
+      });
+    }
+  });
   writeStore(store);
 }
 

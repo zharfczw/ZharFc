@@ -10,6 +10,7 @@ import {
   Menu,
   RefreshCw,
   Settings,
+  ShoppingBag,
   UserCog,
   Users,
   Wallet,
@@ -25,6 +26,7 @@ import { LeadershipView } from './admin/LeadershipView';
 import { OverviewView, type AdminTab } from './admin/OverviewView';
 import { SettingsView } from './admin/SettingsView';
 import { SquadTrialistsView } from './admin/SquadTrialistsView';
+import { StoreView } from './admin/StoreView';
 import {
   fetchAllChecklistItems,
   fetchAllFixturesAdmin,
@@ -32,6 +34,7 @@ import {
   fetchAllHistoryAdmin,
   fetchAllLeadershipAdmin,
   fetchAllPlayersPrivate,
+  fetchAllProductsAdmin,
   fetchAllSponsorsAdmin,
   fetchAllTransactions,
   fetchAllTrialists,
@@ -39,6 +42,7 @@ import {
   loadStarterGallery,
   loadStarterHistory,
   loadStarterRoadmap,
+  loadStarterStoreProducts,
 } from '../lib/data';
 import { getReadableErrorMessage } from '../lib/firebase';
 import type {
@@ -50,6 +54,7 @@ import type {
   LeadershipMemberRecord,
   PlayerPrivateRecord,
   SponsorRecord,
+  StoreProductRecord,
   TransactionRecord,
   TrialistRecord,
 } from '../lib/types';
@@ -61,6 +66,8 @@ interface AdminDashboardProps {
   localGalleryItems: GalleryItemRecord[];
   localLeadershipPhotos: Record<string, string>;
   localSquadPhotos: Record<string, string>;
+  localAboutPhotos: Record<string, string>;
+  localProductPhotos: Record<string, string>;
   onProfileUpdated: (nextProfile: ClubProfile) => void;
   onAdminUsernameUpdated: (username: string) => void;
   onLocalCrestChanged: (dataUrl: string) => void;
@@ -80,6 +87,7 @@ const NAV_ITEMS: Array<{ id: AdminTab; label: string; icon: typeof LayoutDashboa
   { id: 'fixtures', label: 'Fixtures & Training', icon: CalendarDays },
   { id: 'budget', label: 'Budget & Dues', icon: Wallet },
   { id: 'gallery', label: 'Gallery', icon: Images },
+  { id: 'store', label: 'Store', icon: ShoppingBag },
   { id: 'history', label: 'History & Honours', icon: History },
   { id: 'settings', label: 'Club Settings', icon: Settings },
 ];
@@ -91,6 +99,8 @@ export function AdminDashboard({
   localGalleryItems,
   localLeadershipPhotos,
   localSquadPhotos,
+  localAboutPhotos,
+  localProductPhotos,
   onProfileUpdated,
   onAdminUsernameUpdated,
   onLocalCrestChanged,
@@ -118,6 +128,7 @@ export function AdminDashboard({
   const [history, setHistory] = useState<HistoryMilestoneRecord[]>([]);
   const [leadership, setLeadership] = useState<LeadershipMemberRecord[]>([]);
   const [sponsors, setSponsors] = useState<SponsorRecord[]>([]);
+  const [products, setProducts] = useState<StoreProductRecord[]>([]);
 
   const loadAll = useCallback(
     async (isManual = false) => {
@@ -136,6 +147,7 @@ export function AdminDashboard({
           nextHistory,
           nextLeadership,
           nextSponsors,
+          nextProducts,
         ] = await Promise.all([
           fetchPublicClubProfile(),
           fetchAllChecklistItems(),
@@ -147,6 +159,7 @@ export function AdminDashboard({
           fetchAllHistoryAdmin(),
           fetchAllLeadershipAdmin(),
           fetchAllSponsorsAdmin(),
+          fetchAllProductsAdmin(),
         ]);
         onProfileUpdated(freshProfile);
         setChecklist(nextChecklist);
@@ -158,6 +171,7 @@ export function AdminDashboard({
         setHistory(nextHistory);
         setLeadership(nextLeadership);
         setSponsors(nextSponsors);
+        setProducts(nextProducts);
       } catch (err) {
         setLoadError(getReadableErrorMessage(err));
       } finally {
@@ -209,6 +223,19 @@ export function AdminDashboard({
       await loadStarterHistory();
       await handleRefreshAndSyncPublic();
       onNotify('success', 'Loaded Zhar FC founding timeline milestones.');
+    } catch (err) {
+      onNotify('error', getReadableErrorMessage(err));
+    } finally {
+      setSeeding(false);
+    }
+  }
+
+  async function handleLoadStarterStoreProducts() {
+    setSeeding(true);
+    try {
+      await loadStarterStoreProducts();
+      await handleRefreshAndSyncPublic();
+      onNotify('success', 'Loaded starter products into the Club Store.');
     } catch (err) {
       onNotify('error', getReadableErrorMessage(err));
     } finally {
@@ -450,6 +477,16 @@ export function AdminDashboard({
               onLoadStarterGallery={handleLoadStarterGallery}
               onNotify={onNotify}
             />
+          ) : activeTab === 'store' ? (
+            <StoreView
+              products={products}
+              localPhotos={localProductPhotos}
+              seeding={seeding}
+              onRefresh={handleRefreshAndSyncPublic}
+              onRefreshLocalPhotos={onRefreshLocalMemberPhotos}
+              onLoadStarterProducts={handleLoadStarterStoreProducts}
+              onNotify={onNotify}
+            />
           ) : activeTab === 'history' ? (
             <HistoryView
               items={history}
@@ -463,10 +500,12 @@ export function AdminDashboard({
               profile={profile}
               adminUsername={adminUsername}
               localCrestUrl={localCrestUrl}
+              localAboutPhotos={localAboutPhotos}
               sponsors={sponsors}
               onRefresh={handleRefreshAndSyncPublic}
               onAdminUsernameUpdated={onAdminUsernameUpdated}
               onLocalCrestChanged={onLocalCrestChanged}
+              onRefreshLocalAboutPhotos={onRefreshLocalMemberPhotos}
               onNotify={onNotify}
             />
           )}

@@ -15,6 +15,7 @@ interface HistoryPageProps {
   localCrestUrl: string;
   history: HistoryMilestoneRecord[];
   onBackHome: () => void;
+  onOpenStore: () => void;
   onOpenTrials: () => void;
   onOpenContact: () => void;
   onOpenAdmin: () => void;
@@ -25,6 +26,7 @@ export function HistoryPage({
   localCrestUrl,
   history,
   onBackHome,
+  onOpenStore,
   onOpenTrials,
   onOpenContact,
   onOpenAdmin,
@@ -95,6 +97,13 @@ export function HistoryPage({
             >
               Achievements
             </a>
+            <button
+              type="button"
+              onClick={onOpenStore}
+              className="hover:text-sapphire-800 transition-colors whitespace-nowrap shrink-0"
+            >
+              Store
+            </button>
             <button
               type="button"
               onClick={onOpenContact}
@@ -402,6 +411,9 @@ export function HistoryPage({
           <div className="flex flex-wrap items-center gap-6 text-xs text-slate-600">
             <button type="button" onClick={onBackHome} className="hover:text-slate-900 transition-colors">
               Home
+            </button>
+            <button type="button" onClick={onOpenStore} className="hover:text-slate-900 transition-colors">
+              Store
             </button>
             <button type="button" onClick={onOpenTrials} className="hover:text-slate-900 transition-colors">
               Trials

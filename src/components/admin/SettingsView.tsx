@@ -10,10 +10,13 @@ import {
 import { getReadableErrorMessage } from '../../lib/firebase';
 import {
   clearLocalOriginalCrest,
+  deleteLocalMemberPhoto,
   readFileAsExactDataUrl,
+  saveLocalMemberPhoto,
   saveLocalOriginalCrest,
 } from '../../lib/localMedia';
 import {
+  CLUB_ASSETS,
   SPONSOR_TIER_LABELS,
   VALIDATION_LIMITS,
   type ClubProfile,
@@ -25,10 +28,12 @@ interface SettingsViewProps {
   profile: ClubProfile;
   adminUsername: string;
   localCrestUrl: string;
+  localAboutPhotos: Record<string, string>;
   sponsors: SponsorRecord[];
   onRefresh: () => Promise<void>;
   onAdminUsernameUpdated: (username: string) => void;
   onLocalCrestChanged: (dataUrl: string) => void;
+  onRefreshLocalAboutPhotos: () => Promise<void>;
   onNotify: (kind: 'success' | 'error', text: string) => void;
 }
 
@@ -44,15 +49,20 @@ export function SettingsView({
   profile,
   adminUsername,
   localCrestUrl,
+  localAboutPhotos,
   sponsors,
   onRefresh,
   onAdminUsernameUpdated,
   onLocalCrestChanged,
+  onRefreshLocalAboutPhotos,
   onNotify,
 }: SettingsViewProps) {
   const [form, setForm] = useState<ClubProfile>({ ...profile });
   const [savingProfile, setSavingProfile] = useState(false);
   const logoInputRef = useRef<HTMLInputElement | null>(null);
+  const aboutTrainingInputRef = useRef<HTMLInputElement | null>(null);
+  const aboutKitInputRef = useRef<HTMLInputElement | null>(null);
+  const [savingAboutSlot, setSavingAboutSlot] = useState<'training' | 'kit' | null>(null);
 
   const [sponsorModalOpen, setSponsorModalOpen] = useState(false);
   const [editingSponsorId, setEditingSponsorId] = useState<string | null>(null);
@@ -180,7 +190,73 @@ export function SettingsView({
     }
   }
 
+  async function handleToggleAboutImage(slot: 'training' | 'kit', show: boolean) {
+    setSavingAboutSlot(slot);
+    try {
+      const nextProfile: ClubProfile = {
+        ...profile,
+        ...form,
+        showAboutTrainingImage: slot === 'training' ? show : form.showAboutTrainingImage !== false,
+        showAboutKitImage: slot === 'kit' ? show : form.showAboutKitImage !== false,
+      };
+      if (!show && localAboutPhotos[slot]) {
+        await deleteLocalMemberPhoto('about', slot);
+        await onRefreshLocalAboutPhotos();
+      }
+      await saveClubProfile(nextProfile);
+      setForm(nextProfile);
+      await onRefresh();
+      onNotify(
+        'success',
+        show ? 'About section picture restored.' : 'Picture removed from the About section.',
+      );
+    } catch (err) {
+      onNotify('error', getReadableErrorMessage(err));
+    } finally {
+      setSavingAboutSlot(null);
+    }
+  }
+
+  async function handleReplaceAboutImage(
+    slot: 'training' | 'kit',
+    e: ChangeEvent<HTMLInputElement>,
+  ) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      onNotify('error', 'Please select an image file (PNG, JPG, or WebP).');
+      return;
+    }
+    setSavingAboutSlot(slot);
+    try {
+      const dataUrl = await readFileAsExactDataUrl(file);
+      await saveLocalMemberPhoto('about', slot, dataUrl);
+      const nextProfile: ClubProfile = {
+        ...profile,
+        ...form,
+        showAboutTrainingImage: slot === 'training' ? true : form.showAboutTrainingImage !== false,
+        showAboutKitImage: slot === 'kit' ? true : form.showAboutKitImage !== false,
+      };
+      await saveClubProfile(nextProfile);
+      setForm(nextProfile);
+      await Promise.all([onRefreshLocalAboutPhotos(), onRefresh()]);
+      onNotify('success', 'About section picture updated.');
+    } catch (err) {
+      onNotify('error', getReadableErrorMessage(err));
+    } finally {
+      setSavingAboutSlot(null);
+      if (slot === 'training' && aboutTrainingInputRef.current) {
+        aboutTrainingInputRef.current.value = '';
+      }
+      if (slot === 'kit' && aboutKitInputRef.current) {
+        aboutKitInputRef.current.value = '';
+      }
+    }
+  }
+
   const previewCrestSrc = localCrestUrl || form.crestUrl;
+  const aboutTrainingVisible = form.showAboutTrainingImage !== false;
+  const aboutKitVisible = form.showAboutKitImage !== false;
 
   return (
     <div className="space-y-8 max-w-4xl">
@@ -237,6 +313,105 @@ export function SettingsView({
               The regenerated placeholder crest has been removed so your identity is never altered. Direct uploads are stored pixel-exact in this browser; to show your original logo to public visitors on every device, paste a hosted image link in the <strong>Public crest image URL</strong> field below.
             </p>
           </div>
+        </div>
+      </section>
+
+      {/* About Section Photos */}
+      <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div className="px-6 py-4 border-b border-slate-200">
+          <h2 className="font-display text-base font-semibold text-slate-900">
+            About section pictures
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Remove, restore, or replace the two featured photos shown in the About section on the home page.
+          </p>
+        </div>
+
+        <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+          {(
+            [
+              {
+                slot: 'training' as const,
+                title: 'Club mission photo',
+                visible: aboutTrainingVisible,
+                preview: localAboutPhotos.training || CLUB_ASSETS.trainingSession,
+                inputRef: aboutTrainingInputRef,
+              },
+              {
+                slot: 'kit' as const,
+                title: 'The Sapphire Pride kit photo',
+                visible: aboutKitVisible,
+                preview: localAboutPhotos.kit || CLUB_ASSETS.sapphireKit,
+                inputRef: aboutKitInputRef,
+              },
+            ]
+          ).map((item) => (
+            <div
+              key={item.slot}
+              className="border border-slate-200 rounded-xl overflow-hidden bg-slate-50/50 flex flex-col"
+            >
+              <div className="aspect-[16/9] w-full bg-slate-100 overflow-hidden flex items-center justify-center">
+                {item.visible ? (
+                  <ImageWithFallback
+                    src={item.preview}
+                    alt={item.title}
+                    className="w-full h-full object-cover"
+                    fallbackLabel={item.title}
+                  />
+                ) : (
+                  <p className="text-xs font-medium text-slate-400">Removed from public site</p>
+                )}
+              </div>
+              <div className="p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-semibold text-slate-900">{item.title}</p>
+                  <span
+                    className={`text-xs font-medium ${item.visible ? 'text-emerald-700' : 'text-slate-400'}`}
+                  >
+                    {item.visible ? 'Visible' : 'Removed'}
+                  </span>
+                </div>
+                <input
+                  ref={item.inputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => void handleReplaceAboutImage(item.slot, e)}
+                  className="hidden"
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={savingAboutSlot === item.slot}
+                    onClick={() => item.inputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 disabled:opacity-50 rounded-lg"
+                  >
+                    <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Upload replacement</span>
+                  </button>
+                  {item.visible ? (
+                    <button
+                      type="button"
+                      disabled={savingAboutSlot === item.slot}
+                      onClick={() => void handleToggleAboutImage(item.slot, false)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-700 bg-red-50 hover:bg-red-100 disabled:opacity-50 rounded-lg"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Remove picture</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={savingAboutSlot === item.slot}
+                      onClick={() => void handleToggleAboutImage(item.slot, true)}
+                      className="px-3 py-1.5 text-xs font-medium text-white bg-sapphire-700 hover:bg-sapphire-800 disabled:opacity-50 rounded-lg"
+                    >
+                      Restore default
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
         </div>
       </section>
 
