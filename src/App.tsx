@@ -12,8 +12,6 @@ import { PublicSite } from './components/PublicSite';
 import { Toast, type ToastMessage } from './components/Toast';
 import {
   logoutAdmin,
-  setOnAdminUnauthorized,
-  type AdminAuthSource,
   type AdminSessionResult,
 } from './lib/adminAuth';
 import {
@@ -24,7 +22,6 @@ import {
   fetchVisibleHistory,
   fetchVisibleLeadership,
   fetchVisibleSponsors,
-  invalidateClubDataCaches,
 } from './lib/data';
 import {
   loadLocalGalleryPhotos,
@@ -70,21 +67,10 @@ export default function App() {
   const [localSquadPhotos, setLocalSquadPhotos] = useState<Record<string, string>>({});
 
   const [toast, setToast] = useState<ToastMessage | null>(null);
-  const [adminSession, setAdminSession] = useState<{
-    username: string;
-    source: Exclude<AdminAuthSource, 'none'>;
-  } | null>(null);
+  const [adminSession, setAdminSession] = useState<AdminSessionResult | null>(null);
 
   const notify = useCallback((kind: 'success' | 'error', text: string) => {
     setToast({ id: Date.now(), kind, text });
-  }, []);
-
-  useEffect(() => {
-    setOnAdminUnauthorized(() => {
-      setAdminSession(null);
-      invalidateClubDataCaches();
-    });
-    return () => setOnAdminUnauthorized(null);
   }, []);
 
   const refreshLocalMemberPhotos = useCallback(async () => {
@@ -190,8 +176,7 @@ export default function App() {
 
   const handleAdminAuthenticated = useCallback(
     (session: AdminSessionResult) => {
-      invalidateClubDataCaches();
-      setAdminSession({ username: session.username, source: session.source });
+      setAdminSession(session);
       notify('success', `Signed in as ${session.username}.`);
     },
     [notify],
@@ -199,7 +184,6 @@ export default function App() {
 
   const handleAdminSignOut = useCallback(async () => {
     await logoutAdmin();
-    invalidateClubDataCaches();
     setAdminSession(null);
     notify('success', 'Signed out of Admin Hub.');
   }, [notify]);
@@ -220,7 +204,6 @@ export default function App() {
           <AdminDashboard
             profile={profile}
             adminUsername={adminSession.username}
-            authSource={adminSession.source}
             localCrestUrl={localCrestUrl}
             localGalleryItems={localGalleryItems}
             localLeadershipPhotos={localLeadershipPhotos}

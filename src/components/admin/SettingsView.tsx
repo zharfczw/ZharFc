@@ -24,7 +24,6 @@ import {
 interface SettingsViewProps {
   profile: ClubProfile;
   adminUsername: string;
-  authSource: 'env' | 'claimed';
   localCrestUrl: string;
   sponsors: SponsorRecord[];
   onRefresh: () => Promise<void>;
@@ -44,7 +43,6 @@ const EMPTY_SPONSOR = {
 export function SettingsView({
   profile,
   adminUsername,
-  authSource,
   localCrestUrl,
   sponsors,
   onRefresh,
@@ -619,17 +617,12 @@ export function SettingsView({
               Admin login &amp; password
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Currently signed in as <strong className="text-slate-800">{adminUsername}</strong>.
+              Currently signed in as <strong className="text-slate-800">{adminUsername}</strong> (saved locally in this browser).
             </p>
           </div>
         </div>
 
-        {authSource === 'env' ? (
-          <div className="p-6 text-sm text-slate-600 leading-relaxed">
-            Your Admin Hub username and password are managed via server Secrets (<strong>ADMIN_USERNAME</strong> and <strong>ADMIN_PASSWORD</strong>). To change them, update those secrets in your project settings.
-          </div>
-        ) : (
-          <form onSubmit={handleUpdateLogin} className="p-6 space-y-4">
+        <form onSubmit={handleUpdateLogin} className="p-6 space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">Admin username</label>
@@ -693,7 +686,6 @@ export function SettingsView({
               </button>
             </div>
           </form>
-        )}
       </section>
 
       {/* Sponsor Modal */}

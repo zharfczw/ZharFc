@@ -57,7 +57,6 @@ import type {
 interface AdminDashboardProps {
   profile: ClubProfile;
   adminUsername: string;
-  authSource: 'env' | 'claimed';
   localCrestUrl: string;
   localGalleryItems: GalleryItemRecord[];
   localLeadershipPhotos: Record<string, string>;
@@ -88,7 +87,6 @@ const NAV_ITEMS: Array<{ id: AdminTab; label: string; icon: typeof LayoutDashboa
 export function AdminDashboard({
   profile,
   adminUsername,
-  authSource,
   localCrestUrl,
   localGalleryItems,
   localLeadershipPhotos,
@@ -303,7 +301,7 @@ export function AdminDashboard({
             {adminUsername}
           </p>
           <p className="text-[11px] text-slate-500 truncate">
-            {profile.shortName || 'Zhar FC'} Admin Hub
+            Saved in this browser
           </p>
         </div>
       </div>
@@ -464,7 +462,6 @@ export function AdminDashboard({
             <SettingsView
               profile={profile}
               adminUsername={adminUsername}
-              authSource={authSource}
               localCrestUrl={localCrestUrl}
               sponsors={sponsors}
               onRefresh={handleRefreshAndSyncPublic}

@@ -78,17 +78,16 @@ export function PublicSite({
   // WhatsApp trial registration state
   const [fullName, setFullName] = useState('');
   const [age, setAge] = useState('');
+  const [phone, setPhone] = useState('');
   const [preferredPosition, setPreferredPosition] = useState<Position>('MID');
   const [trialNote, setTrialNote] = useState('');
   const [formError, setFormError] = useState('');
   const [submittedTrial, setSubmittedTrial] = useState<{
     name: string;
     age: string;
+    phone: string;
     position: Position;
     whatsappUrl: string;
-    savingRecord: boolean;
-    savedToFirebase: boolean;
-    savedToAdmin: boolean;
   } | null>(null);
 
   const filteredFixtures = useMemo(() => {
@@ -161,22 +160,27 @@ export function PublicSite({
   }, [lightboxIndex, filteredGallery.length]);
 
   const crestSrc = localCrestUrl || profile.crestUrl;
-  const trialWhatsappDigits = (profile.whatsappNumber || profile.contactPhone || '').replace(/\D/g, '');
+  const trialWhatsappDigits = (profile.whatsappNumber || '+263 782 320 633').replace(/\D/g, '') || '263782320633';
 
-  function buildTrialWhatsappUrl(name: string, playerAge: string, pos: Position, note: string): string {
+  function buildTrialWhatsappUrl(
+    name: string,
+    playerAge: string,
+    pos: Position,
+    playerPhone: string,
+    note: string,
+  ): string {
     const lines = [
       `Hi ${profile.shortName || 'Zhar FC'}! I would like to register for trials.`,
       `Name: ${name}`,
       `Age: ${playerAge}`,
       `Position: ${POSITION_LABELS[pos]} (${pos})`,
+      `Phone: ${playerPhone}`,
     ];
     if (note) {
       lines.push(`Notes: ${note}`);
     }
     const encoded = encodeURIComponent(lines.join('\n'));
-    return trialWhatsappDigits
-      ? `https://wa.me/${trialWhatsappDigits}?text=${encoded}`
-      : `https://wa.me/?text=${encoded}`;
+    return `https://wa.me/${trialWhatsappDigits}?text=${encoded}`;
   }
 
   function handleTrialSubmit(e: FormEvent) {
@@ -185,6 +189,7 @@ export function PublicSite({
 
     const cleanName = fullName.trim();
     const numericAge = Number(age);
+    const cleanPhone = phone.trim();
     const cleanNote = trialNote.trim();
 
     if (cleanName.length < 2) {
@@ -195,38 +200,36 @@ export function PublicSite({
       setFormError('Please enter a valid age.');
       return;
     }
+    if (cleanPhone.replace(/\D/g, '').length < 6) {
+      setFormError('Please enter a valid phone number.');
+      return;
+    }
 
     const cleanAge = String(Math.round(numericAge));
-    const whatsappUrl = buildTrialWhatsappUrl(cleanName, cleanAge, preferredPosition, cleanNote);
+    const whatsappUrl = buildTrialWhatsappUrl(
+      cleanName,
+      cleanAge,
+      preferredPosition,
+      cleanPhone,
+      cleanNote,
+    );
 
     setSubmittedTrial({
       name: cleanName,
       age: cleanAge,
+      phone: cleanPhone,
       position: preferredPosition,
       whatsappUrl,
-      savingRecord: true,
-      savedToFirebase: false,
-      savedToAdmin: false,
     });
 
-    // Save registration to Firebase Firestore + protected Admin Hub in parallel
+    // Save locally so it also shows in Admin Hub -> Squad & Trialists on this browser
     void submitTrialRegistration({
       fullName: cleanName,
       age: Math.round(numericAge),
+      phone: cleanPhone,
       preferredPosition,
       availabilityNotes: cleanNote,
-    }).then((result) => {
-      setSubmittedTrial((prev) =>
-        prev && prev.whatsappUrl === whatsappUrl
-          ? {
-              ...prev,
-              savingRecord: false,
-              savedToFirebase: result.savedToFirebase,
-              savedToAdmin: result.savedToAdmin,
-            }
-          : prev,
-      );
-    });
+    }).catch((err) => console.error('Could not save trialist locally:', err));
 
     // Open WhatsApp synchronously within the user gesture (avoids window.open inside iframes)
     const link = document.createElement('a');
@@ -1201,14 +1204,7 @@ export function PublicSite({
                         Ready to send, {submittedTrial.name}.
                       </h3>
                       <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">
-                        If WhatsApp did not open automatically, tap the button below to send your name ({submittedTrial.name}), age ({submittedTrial.age}), and position ({POSITION_LABELS[submittedTrial.position]}) to {profile.shortName}.
-                      </p>
-                      <p className="mt-2 text-xs text-slate-500">
-                        {submittedTrial.savingRecord
-                          ? 'Recording your registration…'
-                          : submittedTrial.savedToFirebase || submittedTrial.savedToAdmin
-                            ? 'Your registration has also been saved for the club committee.'
-                            : 'Could not save a backup copy right now—please make sure to send the WhatsApp message.'}
+                        If WhatsApp did not open automatically, tap the button below to send your name ({submittedTrial.name}), age ({submittedTrial.age}), position ({POSITION_LABELS[submittedTrial.position]}), and phone ({submittedTrial.phone}) to {profile.whatsappNumber || '+263 782 320 633'}.
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -1227,6 +1223,7 @@ export function PublicSite({
                           setSubmittedTrial(null);
                           setFullName('');
                           setAge('');
+                          setPhone('');
                           setTrialNote('');
                         }}
                         className="px-4 py-2.5 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
@@ -1299,19 +1296,37 @@ export function PublicSite({
                       </div>
                     </div>
 
-                    <div>
-                      <label htmlFor="trial-notes" className="block text-xs font-medium text-slate-700 mb-1.5">
-                        Extra note (optional)
-                      </label>
-                      <textarea
-                        id="trial-notes"
-                        rows={2}
-                        maxLength={VALIDATION_LIMITS.shortNotesMax}
-                        value={trialNote}
-                        onChange={(e) => setTrialNote(e.target.value)}
-                        placeholder="Preferred foot, experience, or previous club."
-                        className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sapphire-700/20 focus:border-sapphire-700 resize-none"
-                      />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label htmlFor="trial-phone" className="block text-xs font-medium text-slate-700 mb-1.5">
+                          Phone number
+                        </label>
+                        <input
+                          id="trial-phone"
+                          type="tel"
+                          required
+                          maxLength={VALIDATION_LIMITS.phoneMax}
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value)}
+                          placeholder="+263 77 123 4567"
+                          className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sapphire-700/20 focus:border-sapphire-700"
+                        />
+                      </div>
+
+                      <div>
+                        <label htmlFor="trial-notes" className="block text-xs font-medium text-slate-700 mb-1.5">
+                          Extra note (optional)
+                        </label>
+                        <input
+                          id="trial-notes"
+                          type="text"
+                          maxLength={VALIDATION_LIMITS.shortNotesMax}
+                          value={trialNote}
+                          onChange={(e) => setTrialNote(e.target.value)}
+                          placeholder="Preferred foot or previous club"
+                          className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sapphire-700/20 focus:border-sapphire-700"
+                        />
+                      </div>
                     </div>
 
                     <div className="pt-1 flex flex-wrap items-center justify-between gap-4">
@@ -1323,7 +1338,7 @@ export function PublicSite({
                         <span>Register on WhatsApp</span>
                       </button>
                       <span className="text-xs text-slate-500">
-                        Saves your registration and opens WhatsApp pre-filled
+                        Opens WhatsApp to {profile.whatsappNumber || '+263 782 320 633'} pre-filled
                       </span>
                     </div>
                   </form>
