@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Newspaper,
   RefreshCw,
   Settings,
   ShoppingBag,
@@ -23,16 +24,19 @@ import { FixturesView } from './admin/FixturesView';
 import { GalleryView } from './admin/GalleryView';
 import { HistoryView } from './admin/HistoryView';
 import { LeadershipView } from './admin/LeadershipView';
+import { NewsView } from './admin/NewsView';
 import { OverviewView, type AdminTab } from './admin/OverviewView';
 import { SettingsView } from './admin/SettingsView';
 import { SquadTrialistsView } from './admin/SquadTrialistsView';
 import { StoreView } from './admin/StoreView';
 import {
+  fetchAllAlbumsAdmin,
   fetchAllChecklistItems,
   fetchAllFixturesAdmin,
   fetchAllGalleryAdmin,
   fetchAllHistoryAdmin,
   fetchAllLeadershipAdmin,
+  fetchAllNewsAdmin,
   fetchAllPlayersPrivate,
   fetchAllProductsAdmin,
   fetchAllSponsorsAdmin,
@@ -41,6 +45,7 @@ import {
   fetchPublicClubProfile,
   loadStarterGallery,
   loadStarterHistory,
+  loadStarterNews,
   loadStarterRoadmap,
   loadStarterStoreProducts,
 } from '../lib/data';
@@ -49,9 +54,11 @@ import type {
   ChecklistItemRecord,
   ClubProfile,
   FixtureRecord,
+  GalleryAlbumRecord,
   GalleryItemRecord,
   HistoryMilestoneRecord,
   LeadershipMemberRecord,
+  NewsArticleRecord,
   PlayerPrivateRecord,
   SponsorRecord,
   StoreProductRecord,
@@ -68,11 +75,14 @@ interface AdminDashboardProps {
   localSquadPhotos: Record<string, string>;
   localAboutPhotos: Record<string, string>;
   localProductPhotos: Record<string, string>;
+  localNewsPhotos: Record<string, string>;
+  localNewsVideos: Record<string, string>;
   onProfileUpdated: (nextProfile: ClubProfile) => void;
   onAdminUsernameUpdated: (username: string) => void;
   onLocalCrestChanged: (dataUrl: string) => void;
   onRefreshLocalGallery: () => Promise<void>;
   onRefreshLocalMemberPhotos: () => Promise<void>;
+  onRefreshLocalNewsVideos: () => Promise<void>;
   onPublicDataChanged: () => Promise<void>;
   onViewPublicSite: () => void;
   onSignOut: () => void;
@@ -87,6 +97,7 @@ const NAV_ITEMS: Array<{ id: AdminTab; label: string; icon: typeof LayoutDashboa
   { id: 'fixtures', label: 'Fixtures & Training', icon: CalendarDays },
   { id: 'budget', label: 'Budget & Dues', icon: Wallet },
   { id: 'gallery', label: 'Gallery', icon: Images },
+  { id: 'news', label: 'News', icon: Newspaper },
   { id: 'store', label: 'Store', icon: ShoppingBag },
   { id: 'history', label: 'History & Honours', icon: History },
   { id: 'settings', label: 'Club Settings', icon: Settings },
@@ -101,11 +112,14 @@ export function AdminDashboard({
   localSquadPhotos,
   localAboutPhotos,
   localProductPhotos,
+  localNewsPhotos,
+  localNewsVideos,
   onProfileUpdated,
   onAdminUsernameUpdated,
   onLocalCrestChanged,
   onRefreshLocalGallery,
   onRefreshLocalMemberPhotos,
+  onRefreshLocalNewsVideos,
   onPublicDataChanged,
   onViewPublicSite,
   onSignOut,
@@ -125,10 +139,12 @@ export function AdminDashboard({
   const [fixtures, setFixtures] = useState<FixtureRecord[]>([]);
   const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
   const [gallery, setGallery] = useState<GalleryItemRecord[]>([]);
+  const [albums, setAlbums] = useState<GalleryAlbumRecord[]>([]);
   const [history, setHistory] = useState<HistoryMilestoneRecord[]>([]);
   const [leadership, setLeadership] = useState<LeadershipMemberRecord[]>([]);
   const [sponsors, setSponsors] = useState<SponsorRecord[]>([]);
   const [products, setProducts] = useState<StoreProductRecord[]>([]);
+  const [news, setNews] = useState<NewsArticleRecord[]>([]);
 
   const loadAll = useCallback(
     async (isManual = false) => {
@@ -144,10 +160,12 @@ export function AdminDashboard({
           nextFixtures,
           nextTransactions,
           nextGallery,
+          nextAlbums,
           nextHistory,
           nextLeadership,
           nextSponsors,
           nextProducts,
+          nextNews,
         ] = await Promise.all([
           fetchPublicClubProfile(),
           fetchAllChecklistItems(),
@@ -156,10 +174,12 @@ export function AdminDashboard({
           fetchAllFixturesAdmin(),
           fetchAllTransactions(),
           fetchAllGalleryAdmin(),
+          fetchAllAlbumsAdmin(),
           fetchAllHistoryAdmin(),
           fetchAllLeadershipAdmin(),
           fetchAllSponsorsAdmin(),
           fetchAllProductsAdmin(),
+          fetchAllNewsAdmin(),
         ]);
         onProfileUpdated(freshProfile);
         setChecklist(nextChecklist);
@@ -168,10 +188,12 @@ export function AdminDashboard({
         setFixtures(nextFixtures);
         setTransactions(nextTransactions);
         setGallery(nextGallery);
+        setAlbums(nextAlbums);
         setHistory(nextHistory);
         setLeadership(nextLeadership);
         setSponsors(nextSponsors);
         setProducts(nextProducts);
+        setNews(nextNews);
       } catch (err) {
         setLoadError(getReadableErrorMessage(err));
       } finally {
@@ -236,6 +258,19 @@ export function AdminDashboard({
       await loadStarterStoreProducts();
       await handleRefreshAndSyncPublic();
       onNotify('success', 'Loaded starter products into the Club Store.');
+    } catch (err) {
+      onNotify('error', getReadableErrorMessage(err));
+    } finally {
+      setSeeding(false);
+    }
+  }
+
+  async function handleLoadStarterNews() {
+    setSeeding(true);
+    try {
+      await loadStarterNews();
+      await handleRefreshAndSyncPublic();
+      onNotify('success', 'Loaded starter articles into Club News.');
     } catch (err) {
       onNotify('error', getReadableErrorMessage(err));
     } finally {
@@ -471,10 +506,23 @@ export function AdminDashboard({
             <GalleryView
               items={gallery}
               localItems={localGalleryItems}
+              albums={albums}
               seeding={seeding}
               onRefresh={handleRefreshAndSyncPublic}
               onRefreshLocal={onRefreshLocalGallery}
               onLoadStarterGallery={handleLoadStarterGallery}
+              onNotify={onNotify}
+            />
+          ) : activeTab === 'news' ? (
+            <NewsView
+              articles={news}
+              localPhotos={localNewsPhotos}
+              localVideos={localNewsVideos}
+              seeding={seeding}
+              onRefresh={handleRefreshAndSyncPublic}
+              onRefreshLocalPhotos={onRefreshLocalMemberPhotos}
+              onRefreshLocalVideos={onRefreshLocalNewsVideos}
+              onLoadStarterNews={handleLoadStarterNews}
               onNotify={onNotify}
             />
           ) : activeTab === 'store' ? (

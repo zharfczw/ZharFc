@@ -21,6 +21,7 @@ export type AdminTab =
   | 'fixtures'
   | 'budget'
   | 'gallery'
+  | 'news'
   | 'store'
   | 'history'
   | 'settings';

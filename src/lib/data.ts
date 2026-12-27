@@ -3,15 +3,18 @@ import {
   sanitizeIdSegment,
   STARTER_GALLERY_ITEMS,
   STARTER_HISTORY_MILESTONES,
+  STARTER_NEWS_ARTICLES,
   STARTER_ROADMAP_ITEMS,
   STARTER_STORE_PRODUCTS,
   VALIDATION_LIMITS,
   type ChecklistItemRecord,
   type ClubProfile,
   type FixtureRecord,
+  type GalleryAlbumRecord,
   type GalleryItemRecord,
   type HistoryMilestoneRecord,
   type LeadershipMemberRecord,
+  type NewsArticleRecord,
   type PlayerPrivateRecord,
   type Position,
   type SponsorRecord,
@@ -33,9 +36,11 @@ interface LocalStore {
   checklist: ChecklistItemRecord[];
   transactions: TransactionRecord[];
   gallery: GalleryItemRecord[];
+  albums: GalleryAlbumRecord[];
   history: HistoryMilestoneRecord[];
   leadership: LeadershipMemberRecord[];
   products: StoreProductRecord[];
+  news: NewsArticleRecord[];
 }
 
 function emptyStore(): LocalStore {
@@ -49,9 +54,11 @@ function emptyStore(): LocalStore {
     checklist: [],
     transactions: [],
     gallery: [],
+    albums: [],
     history: [],
     leadership: [],
     products: [],
+    news: [],
   };
 }
 
@@ -74,9 +81,11 @@ function readStore(): LocalStore {
       checklist: Array.isArray(parsed.checklist) ? parsed.checklist : [],
       transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
       gallery: Array.isArray(parsed.gallery) ? parsed.gallery : [],
+      albums: Array.isArray(parsed.albums) ? parsed.albums : [],
       history: Array.isArray(parsed.history) ? parsed.history : [],
       leadership: Array.isArray(parsed.leadership) ? parsed.leadership : [],
       products: Array.isArray(parsed.products) ? parsed.products : [],
+      news: Array.isArray(parsed.news) ? parsed.news : [],
     };
   } catch {
     return emptyStore();
@@ -125,6 +134,12 @@ export async function fetchVisibleGallery(): Promise<GalleryItemRecord[]> {
     .sort((a, b) => (b.takenDate || '').localeCompare(a.takenDate || '') || a.title.localeCompare(b.title));
 }
 
+export async function fetchVisibleAlbums(): Promise<GalleryAlbumRecord[]> {
+  return readStore()
+    .albums.filter((a) => a.visible)
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
 export async function fetchVisibleHistory(): Promise<HistoryMilestoneRecord[]> {
   return readStore()
     .history.filter((h) => h.visible)
@@ -141,6 +156,17 @@ export async function fetchVisibleProducts(): Promise<StoreProductRecord[]> {
   return readStore()
     .products.filter((p) => p.visible)
     .sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
+}
+
+export async function fetchVisibleNews(): Promise<NewsArticleRecord[]> {
+  return readStore()
+    .news.filter((n) => n.visible)
+    .sort(
+      (a, b) =>
+        Number(Boolean(b.featured)) - Number(Boolean(a.featured)) ||
+        (b.publishedDate || '').localeCompare(a.publishedDate || '') ||
+        a.title.localeCompare(b.title),
+    );
 }
 
 // Public write-only trial registration saved locally for Admin Hub review
@@ -211,6 +237,12 @@ export async function fetchAllGalleryAdmin(): Promise<GalleryItemRecord[]> {
     .sort((a, b) => (b.takenDate || '').localeCompare(a.takenDate || '') || a.title.localeCompare(b.title));
 }
 
+export async function fetchAllAlbumsAdmin(): Promise<GalleryAlbumRecord[]> {
+  return readStore()
+    .albums.slice()
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
 export async function fetchAllHistoryAdmin(): Promise<HistoryMilestoneRecord[]> {
   return readStore()
     .history.slice()
@@ -232,6 +264,16 @@ export async function fetchAllProductsAdmin(): Promise<StoreProductRecord[]> {
   return readStore()
     .products.slice()
     .sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
+}
+
+export async function fetchAllNewsAdmin(): Promise<NewsArticleRecord[]> {
+  return readStore()
+    .news.slice()
+    .sort(
+      (a, b) =>
+        (b.publishedDate || '').localeCompare(a.publishedDate || '') ||
+        a.title.localeCompare(b.title),
+    );
 }
 
 // Club Profile Save
@@ -343,6 +385,87 @@ export async function loadStarterStoreProducts(): Promise<void> {
         description: item.description,
         imageUrl: item.imageUrl,
         inStock: item.inStock,
+        visible: item.visible,
+      });
+    }
+  });
+  writeStore(store);
+}
+
+// News Articles CRUD
+export async function saveNewsArticle(
+  input: Omit<NewsArticleRecord, 'id' | 'createdAt' | 'updatedAt'>,
+  existingId?: string,
+): Promise<string> {
+  const id = existingId || sanitizeIdSegment('news');
+  const title = clamp(input.title, VALIDATION_LIMITS.titleMax);
+  const summary = clamp(input.summary || '', 300);
+  const body = (input.body || '').trim().slice(0, 6000);
+  const imageUrl = clamp(input.imageUrl || '', VALIDATION_LIMITS.crestUrlMax);
+  const videoUrl = clamp(input.videoUrl || '', VALIDATION_LIMITS.crestUrlMax);
+
+  if (title.length < 3) throw new Error('Headline must be at least 3 characters.');
+  if (summary.length < 5) throw new Error('Summary must be at least 5 characters.');
+  if (body.length < 10) throw new Error('Article body must be at least 10 characters.');
+  if (
+    imageUrl &&
+    !imageUrl.startsWith('http://') &&
+    !imageUrl.startsWith('https://') &&
+    !imageUrl.startsWith('/src/assets/')
+  ) {
+    throw new Error('Cover image URL must start with https:// or be left blank.');
+  }
+  if (
+    videoUrl &&
+    !videoUrl.startsWith('http://') &&
+    !videoUrl.startsWith('https://')
+  ) {
+    throw new Error('Video URL must start with https:// or be left blank.');
+  }
+
+  const store = readStore();
+  const next: NewsArticleRecord = {
+    id,
+    title,
+    category: input.category,
+    publishedDate: clamp(input.publishedDate || new Date().toISOString().slice(0, 10), 20),
+    author: clamp(input.author || 'Zhar FC', 80),
+    summary,
+    body,
+    imageUrl,
+    ...(videoUrl ? { videoUrl } : {}),
+    featured: Boolean(input.featured),
+    visible: Boolean(input.visible),
+  };
+
+  const idx = store.news.findIndex((n) => n.id === id);
+  if (idx >= 0) store.news[idx] = next;
+  else store.news.push(next);
+  writeStore(store);
+  return id;
+}
+
+export async function deleteNewsArticle(id: string): Promise<void> {
+  const store = readStore();
+  store.news = store.news.filter((n) => n.id !== id);
+  writeStore(store);
+}
+
+export async function loadStarterNews(): Promise<void> {
+  const store = readStore();
+  STARTER_NEWS_ARTICLES.forEach((item, index) => {
+    const id = `news_item_${index + 1}`;
+    if (!store.news.some((n) => n.id === id)) {
+      store.news.push({
+        id,
+        title: item.title,
+        category: item.category,
+        publishedDate: item.publishedDate,
+        author: item.author,
+        summary: item.summary,
+        body: item.body,
+        imageUrl: item.imageUrl,
+        featured: item.featured,
         visible: item.visible,
       });
     }
@@ -669,13 +792,13 @@ export async function saveGalleryItem(
   const id = existingId || sanitizeIdSegment('photo');
   const title = clamp(input.title, VALIDATION_LIMITS.galleryTitleMax);
   const imageUrl = clamp(input.imageUrl, VALIDATION_LIMITS.crestUrlMax);
-  if (title.length < 2) throw new Error('Photo title must be at least 2 characters.');
+  if (title.length < 2) throw new Error('Title must be at least 2 characters.');
   if (
     !imageUrl.startsWith('http://') &&
     !imageUrl.startsWith('https://') &&
     !imageUrl.startsWith('/src/assets/')
   ) {
-    throw new Error('Please provide a valid https:// image link or upload a local file.');
+    throw new Error('Please provide a valid https:// media link or upload a local file.');
   }
 
   const store = readStore();
@@ -685,6 +808,8 @@ export async function saveGalleryItem(
     caption: clamp(input.caption, VALIDATION_LIMITS.galleryCaptionMax),
     category: input.category,
     imageUrl,
+    mediaType: input.mediaType === 'video' ? 'video' : 'image',
+    ...(input.album?.trim() ? { album: clamp(input.album, 80) } : {}),
     takenDate: clamp(input.takenDate, 20),
     visible: Boolean(input.visible),
   };
@@ -699,6 +824,50 @@ export async function saveGalleryItem(
 export async function deleteGalleryItem(id: string): Promise<void> {
   const store = readStore();
   store.gallery = store.gallery.filter((g) => g.id !== id);
+  writeStore(store);
+}
+
+// Gallery Albums CRUD
+export async function saveGalleryAlbum(
+  input: Omit<GalleryAlbumRecord, 'id' | 'createdAt' | 'updatedAt'>,
+  existingId?: string,
+): Promise<string> {
+  const id = existingId || sanitizeIdSegment('album');
+  const name = clamp(input.name, 80);
+  if (name.length < 2) throw new Error('Album name must be at least 2 characters.');
+
+  const store = readStore();
+  const previous = existingId ? store.albums.find((a) => a.id === existingId) : undefined;
+  const next: GalleryAlbumRecord = {
+    id,
+    name,
+    description: clamp(input.description || '', 240),
+    visible: Boolean(input.visible),
+  };
+
+  const idx = store.albums.findIndex((a) => a.id === id);
+  if (idx >= 0) store.albums[idx] = next;
+  else store.albums.push(next);
+
+  // If renamed, keep existing gallery items linked to the new album name
+  if (previous && previous.name !== name) {
+    store.gallery = store.gallery.map((g) =>
+      g.album === previous.name ? { ...g, album: name } : g,
+    );
+  }
+  writeStore(store);
+  return id;
+}
+
+export async function deleteGalleryAlbum(id: string): Promise<void> {
+  const store = readStore();
+  const target = store.albums.find((a) => a.id === id);
+  store.albums = store.albums.filter((a) => a.id !== id);
+  if (target) {
+    store.gallery = store.gallery.map((g) =>
+      g.album === target.name ? { ...g, album: '' } : g,
+    );
+  }
   writeStore(store);
 }
 

@@ -2,12 +2,16 @@
 // Keeps binary/data URLs completely out of Firestore (respecting the 1MB doc limit and security rules).
 
 const DB_NAME = 'zhar_fc_local_media';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const STORE_CREST = 'crest';
 const STORE_GALLERY = 'local_gallery';
 const STORE_MEMBER_PHOTOS = 'member_photos';
+const STORE_VIDEOS = 'videos';
 
-export type MemberPhotoScope = 'leadership' | 'squad' | 'about' | 'store';
+export const MAX_VIDEO_BYTES = 100 * 1024 * 1024; // 100 MB
+
+export type MemberPhotoScope = 'leadership' | 'squad' | 'about' | 'store' | 'news';
+export type VideoScope = 'gallery' | 'news';
 
 export interface LocalGalleryPhoto {
   id: string;
@@ -15,6 +19,8 @@ export interface LocalGalleryPhoto {
   caption: string;
   category: 'matchday' | 'training' | 'kit' | 'grounds' | 'community';
   dataUrl: string;
+  mediaType?: 'image' | 'video';
+  album?: string;
   takenDate: string;
   visible: boolean;
   createdAtMs: number;
@@ -33,6 +39,9 @@ function openMediaDb(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains(STORE_MEMBER_PHOTOS)) {
         db.createObjectStore(STORE_MEMBER_PHOTOS);
+      }
+      if (!db.objectStoreNames.contains(STORE_VIDEOS)) {
+        db.createObjectStore(STORE_VIDEOS);
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -183,6 +192,74 @@ export async function loadLocalMemberPhotos(
         }
         const key = String(cursor.key);
         if (key.startsWith(prefix) && typeof cursor.value === 'string') {
+          map[key.slice(prefix.length)] = cursor.value;
+        }
+        cursor.continue();
+      };
+      req.onerror = () => reject(req.error);
+    });
+    db.close();
+    return map;
+  } catch {
+    return {};
+  }
+}
+
+function videoKey(scope: VideoScope, id: string): string {
+  return `${scope}:${id}`;
+}
+
+export async function saveLocalVideo(
+  scope: VideoScope,
+  id: string,
+  blob: Blob,
+): Promise<void> {
+  if (blob.size > MAX_VIDEO_BYTES) {
+    throw new Error('Video file must be 100 MB or smaller.');
+  }
+  const db = await openMediaDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_VIDEOS, 'readwrite');
+    tx.objectStore(STORE_VIDEOS).put(blob, videoKey(scope, id));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error('Failed to save video locally.'));
+  });
+  db.close();
+}
+
+export async function deleteLocalVideo(
+  scope: VideoScope,
+  id: string,
+): Promise<void> {
+  const db = await openMediaDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_VIDEOS, 'readwrite');
+    tx.objectStore(STORE_VIDEOS).delete(videoKey(scope, id));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  db.close();
+}
+
+export async function loadLocalVideosAsBlobs(
+  scope: VideoScope,
+): Promise<Record<string, Blob>> {
+  const prefix = `${scope}:`;
+  try {
+    const db = await openMediaDb();
+    const map: Record<string, Blob> = {};
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_VIDEOS, 'readonly');
+      const store = tx.objectStore(STORE_VIDEOS);
+      const req = store.openCursor();
+      req.onsuccess = () => {
+        const cursor = req.result;
+        if (!cursor) {
+          resolve();
+          return;
+        }
+        const key = String(cursor.key);
+        if (key.startsWith(prefix) && cursor.value instanceof Blob) {
           map[key.slice(prefix.length)] = cursor.value;
         }
         cursor.continue();

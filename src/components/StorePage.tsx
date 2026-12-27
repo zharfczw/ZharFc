@@ -24,6 +24,7 @@ interface StorePageProps {
   products: StoreProductRecord[];
   localProductPhotos: Record<string, string>;
   onBackHome: () => void;
+  onOpenNews: () => void;
   onOpenHistory: () => void;
   onOpenTrials: () => void;
   onOpenContact: () => void;
@@ -46,6 +47,7 @@ export function StorePage({
   products,
   localProductPhotos,
   onBackHome,
+  onOpenNews,
   onOpenHistory,
   onOpenTrials,
   onOpenContact,
@@ -173,6 +175,13 @@ export function StorePage({
               className="hover:text-sapphire-800 transition-colors whitespace-nowrap shrink-0"
             >
               Home
+            </button>
+            <button
+              type="button"
+              onClick={onOpenNews}
+              className="hover:text-sapphire-800 transition-colors whitespace-nowrap shrink-0"
+            >
+              News
             </button>
             <span className="text-sapphire-800 font-semibold whitespace-nowrap shrink-0">
               Store
@@ -533,6 +542,9 @@ export function StorePage({
           <div className="flex items-center gap-5">
             <button type="button" onClick={onBackHome} className="hover:text-sapphire-800">
               Home
+            </button>
+            <button type="button" onClick={onOpenNews} className="hover:text-sapphire-800">
+              News
             </button>
             <button type="button" onClick={onOpenHistory} className="hover:text-sapphire-800">
               History

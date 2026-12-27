@@ -30,6 +30,7 @@ export type GalleryCategory = 'matchday' | 'training' | 'kit' | 'grounds' | 'com
 export type HistoryCategory = 'founding' | 'matches' | 'squad' | 'community' | 'honors';
 export type LeadershipGroup = 'executive' | 'staff';
 export type StoreCategory = 'kits' | 'training' | 'accessories';
+export type NewsCategory = 'match_report' | 'club_news' | 'trials' | 'community';
 
 export const CLUB_ASSETS = {
   heroPitch: '/src/assets/images/zhar_hero_pitch_1798286503930.jpg',
@@ -302,9 +303,20 @@ export interface GalleryItemRecord {
   caption: string;
   category: GalleryCategory;
   imageUrl: string;
+  mediaType?: 'image' | 'video';
+  album?: string;
   takenDate: string;
   visible: boolean;
   isLocalOnly?: boolean;
+  createdAt?: TimestampLike;
+  updatedAt?: TimestampLike;
+}
+
+export interface GalleryAlbumRecord {
+  id: string;
+  name: string;
+  description: string;
+  visible: boolean;
   createdAt?: TimestampLike;
   updatedAt?: TimestampLike;
 }
@@ -643,4 +655,111 @@ export const STARTER_STORE_PRODUCTS: Array<Omit<StoreProductRecord, 'id' | 'crea
     visible: true,
   },
 ];
+
+export interface NewsArticleRecord {
+  id: string;
+  title: string;
+  category: NewsCategory;
+  publishedDate: string;
+  author: string;
+  summary: string;
+  body: string;
+  imageUrl: string;
+  videoUrl?: string;
+  featured: boolean;
+  visible: boolean;
+  createdAt?: TimestampLike;
+  updatedAt?: TimestampLike;
+}
+
+export function getYouTubeEmbedUrl(rawUrl: string): string | null {
+  if (!rawUrl) return null;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    const host = parsed.hostname.replace(/^www\./, '').toLowerCase();
+    let videoId = '';
+    if (host === 'youtu.be') {
+      videoId = parsed.pathname.slice(1).split('/')[0];
+    } else if (host === 'youtube.com' || host === 'm.youtube.com') {
+      if (parsed.pathname === '/watch') {
+        videoId = parsed.searchParams.get('v') || '';
+      } else if (parsed.pathname.startsWith('/shorts/') || parsed.pathname.startsWith('/embed/')) {
+        videoId = parsed.pathname.split('/')[2] || '';
+      }
+    }
+    if (!videoId || !/^[a-zA-Z0-9_-]{6,20}$/.test(videoId)) return null;
+    return `https://www.youtube.com/embed/${videoId}`;
+  } catch {
+    return null;
+  }
+}
+
+export function isDirectVideoUrl(rawUrl: string): boolean {
+  if (!rawUrl) return false;
+  if (rawUrl.startsWith('blob:') || rawUrl.startsWith('data:video/')) return true;
+  return /\.(mp4|webm|mov|m4v|ogg)(\?|#|$)/i.test(rawUrl.trim());
+}
+
+export const NEWS_CATEGORY_LABELS: Record<NewsCategory, string> = {
+  match_report: 'Match Reports',
+  club_news: 'Club News',
+  trials: 'Trials',
+  community: 'Community',
+};
+
+export const STARTER_NEWS_ARTICLES: Array<Omit<NewsArticleRecord, 'id' | 'createdAt' | 'updatedAt'>> = [
+  {
+    title: 'Founding 2026 squad trials now open across all positions',
+    category: 'trials',
+    publishedDate: '2026-12-22',
+    author: 'Zhar FC Coaching Staff',
+    summary:
+      'Goalkeepers, defenders, midfielders, and forwards are invited to register online and book their trial session via WhatsApp.',
+    body:
+      'Zhar Football Club has officially opened registration for the founding 2026 squad.\n\nWe are looking for committed, disciplined players who take pride in preparation and teamwork. Every position is open and every roster spot is earned on the pitch during structured evaluation sessions.\n\nTo register, head to the Trials section on the home page, fill in your name, age, preferred position, and phone number, and send your pre-filled message directly to the club on WhatsApp. Trial times and ground details will be confirmed once your registration is received.',
+    imageUrl: CLUB_ASSETS.trainingSession,
+    featured: true,
+    visible: true,
+  },
+  {
+    title: 'Introducing the royal sapphire and heritage gold home strip',
+    category: 'club_news',
+    publishedDate: '2026-12-18',
+    author: 'Club Committee',
+    summary:
+      'Our founding season kit pairs royal sapphire blue with gold trim, reflecting the club motto Arte et Labore.',
+    body:
+      'The Sapphire Pride will step onto the pitch for the first time in royal sapphire blue shirts accented with heritage gold trim.\n\nInspired by the club crest, the kit was designed for breathability, durability, and unmistakable presence on matchdays. Supporter shirts, training tops, and matchday scarves are now available to order directly through the Zhar FC Club Store.',
+    imageUrl: CLUB_ASSETS.sapphireKit,
+    featured: false,
+    visible: true,
+  },
+  {
+    title: 'Morning training rhythm sets the tone for pre-season',
+    category: 'match_report',
+    publishedDate: '2026-12-14',
+    author: 'Head Coach',
+    summary:
+      'High-tempo passing drills and positional sharpness headline our early founding season preparations.',
+    body:
+      'Early sessions have focused on building a shared footballing identity: clean first touches, fast ball circulation, and compact defensive shape.\n\nPlayers have responded positively to the structured Tuesday and Thursday evening schedule. Friendly fixtures will be posted to the Fixtures & Results section as soon as kick-off times and venues are finalized.',
+    imageUrl: CLUB_ASSETS.heroPitch,
+    featured: false,
+    visible: true,
+  },
+  {
+    title: 'Local businesses invited to partner with Zhar FC',
+    category: 'community',
+    publishedDate: '2026-12-10',
+    author: 'Executive Committee',
+    summary:
+      'From kit sponsorships to community support, partners help build a transparent grassroots club from day one.',
+    body:
+      'Building a lasting football club takes more than eleven players on the grass. Zhar FC welcomes conversations with local businesses and community leaders interested in supporting kit costs, training equipment, and matchday operations.\n\nPartners are recognized on our website and matchday announcements. Reach out via the Contact section or WhatsApp to request a simple partnership overview.',
+    imageUrl: CLUB_ASSETS.homeGround,
+    featured: false,
+    visible: true,
+  },
+];
+
 

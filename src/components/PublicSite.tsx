@@ -1,23 +1,30 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { ArrowRight, CheckCircle2, ChevronLeft, ChevronRight, ExternalLink, Menu, MessageCircle, X } from 'lucide-react';
 import { ImageWithFallback } from './ImageWithFallback';
+import { GalleryMediaThumb, VideoPlayer } from './MediaRenderer';
 import { submitTrialRegistration } from '../lib/data';
 import {
   CLUB_ASSETS,
   formatFixtureDate,
   formatFixtureTime,
   GALLERY_CATEGORY_LABELS,
+  getYouTubeEmbedUrl,
+  isDirectVideoUrl,
   LEADERSHIP_GROUP_LABELS,
+  NEWS_CATEGORY_LABELS,
   POSITION_LABELS,
   SPONSOR_TIER_LABELS,
   STARTER_GALLERY_ITEMS,
+  STARTER_NEWS_ARTICLES,
   VALIDATION_LIMITS,
   type ClubProfile,
   type FixtureRecord,
+  type GalleryAlbumRecord,
   type GalleryCategory,
   type GalleryItemRecord,
   type LeadershipGroup,
   type LeadershipMemberRecord,
+  type NewsArticleRecord,
   type Position,
   type SponsorRecord,
   type SquadPublicRecord,
@@ -34,8 +41,11 @@ interface PublicSiteProps {
   leadership: LeadershipMemberRecord[];
   localLeadershipPhotos: Record<string, string>;
   gallery: GalleryItemRecord[];
+  albums?: GalleryAlbumRecord[];
+  news?: NewsArticleRecord[];
   loading: boolean;
   onOpenHistory: () => void;
+  onOpenNews: () => void;
   onOpenStore: () => void;
   onOpenAdmin: () => void;
 }
@@ -67,16 +77,22 @@ export function PublicSite({
   leadership,
   localLeadershipPhotos,
   gallery,
+  albums = [],
+  news = [],
   loading,
   onOpenHistory,
+  onOpenNews,
   onOpenStore,
   onOpenAdmin,
 }: PublicSiteProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [headlineIndex, setHeadlineIndex] = useState(0);
+  const [headlinePaused, setHeadlinePaused] = useState(false);
   const [scheduleFilter, setScheduleFilter] = useState<ScheduleFilter>('upcoming');
   const [squadFilter, setSquadFilter] = useState<SquadFilter>('ALL');
   const [leadershipFilter, setLeadershipFilter] = useState<LeadershipFilter>('ALL');
   const [galleryFilter, setGalleryFilter] = useState<GalleryFilter>('ALL');
+  const [albumFilter, setAlbumFilter] = useState<string>('ALL');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   // WhatsApp trial registration state
@@ -138,9 +154,17 @@ export function PublicSite({
   }, [gallery]);
 
   const filteredGallery = useMemo(() => {
-    if (galleryFilter === 'ALL') return effectiveGallery;
-    return effectiveGallery.filter((item) => item.category === galleryFilter);
-  }, [effectiveGallery, galleryFilter]);
+    return effectiveGallery.filter((item) => {
+      const catOk = galleryFilter === 'ALL' || item.category === galleryFilter;
+      const albumOk = albumFilter === 'ALL' || item.album === albumFilter;
+      return catOk && albumOk;
+    });
+  }, [effectiveGallery, galleryFilter, albumFilter]);
+
+  const activeAlbumRecord = useMemo(
+    () => (albumFilter === 'ALL' ? null : albums.find((a) => a.name === albumFilter) ?? null),
+    [albums, albumFilter],
+  );
 
   useEffect(() => {
     if (lightboxIndex === null) return;
@@ -162,6 +186,21 @@ export function PublicSite({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [lightboxIndex, filteredGallery.length]);
+
+  const headlineItems = useMemo(() => {
+    const source = news.length > 0 ? news : STARTER_NEWS_ARTICLES.map((item, idx) => ({ id: `h_${idx}`, ...item }));
+    return source.slice(0, 6);
+  }, [news]);
+
+  useEffect(() => {
+    if (headlineItems.length <= 1 || headlinePaused) return;
+    const timer = window.setInterval(() => {
+      setHeadlineIndex((prev) => (prev + 1) % headlineItems.length);
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [headlineItems.length, headlinePaused]);
+
+  const currentHeadline = headlineItems.length > 0 ? headlineItems[headlineIndex % headlineItems.length] : null;
 
   const crestSrc = localCrestUrl || profile.crestUrl;
   const trialWhatsappDigits = (profile.whatsappNumber || '+263 782 320 633').replace(/\D/g, '') || '263782320633';
@@ -269,6 +308,13 @@ export function PublicSite({
             </a>
             <button
               type="button"
+              onClick={onOpenNews}
+              className="hover:text-sapphire-800 transition-colors whitespace-nowrap shrink-0"
+            >
+              News
+            </button>
+            <button
+              type="button"
               onClick={onOpenStore}
               className="hover:text-sapphire-800 transition-colors whitespace-nowrap shrink-0"
             >
@@ -345,6 +391,16 @@ export function PublicSite({
               type="button"
               onClick={() => {
                 setMobileMenuOpen(false);
+                onOpenNews();
+              }}
+              className="py-1.5 text-left text-sm font-medium text-slate-700"
+            >
+              Club News
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
                 onOpenStore();
               }}
               className="py-1.5 text-left text-sm font-medium text-slate-700"
@@ -380,6 +436,71 @@ export function PublicSite({
       </header>
 
       <main id="top">
+        {/* Headlines Slide Strip */}
+        {currentHeadline && (
+          <div
+            onMouseEnter={() => setHeadlinePaused(true)}
+            onMouseLeave={() => setHeadlinePaused(false)}
+            className="bg-sapphire-950 text-white border-b border-sapphire-900"
+          >
+            <div className="max-w-6xl mx-auto px-6 py-2.5 flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3 min-w-0 flex-1">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-gold-300 shrink-0">
+                  Headlines
+                </span>
+                <span className="text-white/25 hidden sm:inline shrink-0" aria-hidden="true">|</span>
+                <button
+                  type="button"
+                  onClick={onOpenNews}
+                  className="text-xs sm:text-sm text-white/95 hover:text-gold-200 transition-colors truncate text-left"
+                >
+                  <span className="hidden md:inline text-slate-300 mr-2">
+                    {NEWS_CATEGORY_LABELS[currentHeadline.category]} ·
+                  </span>
+                  <span className="font-medium">{currentHeadline.title}</span>
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                {headlineItems.length > 1 && (
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      aria-label="Previous headline"
+                      onClick={() =>
+                        setHeadlineIndex(
+                          (prev) => (prev - 1 + headlineItems.length) % headlineItems.length,
+                        )
+                      }
+                      className="w-6 h-6 rounded hover:bg-white/10 flex items-center justify-center text-white/80 hover:text-white transition-colors"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Next headline"
+                      onClick={() =>
+                        setHeadlineIndex((prev) => (prev + 1) % headlineItems.length)
+                      }
+                      className="w-6 h-6 rounded hover:bg-white/10 flex items-center justify-center text-white/80 hover:text-white transition-colors"
+                    >
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={onOpenNews}
+                  className="hidden sm:inline-flex items-center gap-1 text-xs font-medium text-gold-300 hover:text-gold-200 whitespace-nowrap ml-1"
+                >
+                  <span>All news</span>
+                  <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Hero Split */}
         <section className="max-w-6xl mx-auto px-6 pt-12 pb-10 lg:pt-16 lg:pb-12">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
@@ -1037,13 +1158,58 @@ export function PublicSite({
             </div>
           </div>
 
+          {albums.length > 0 && (
+            <div className="mb-6 pb-5 border-b border-slate-200 space-y-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium text-slate-500 mr-1">Albums:</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAlbumFilter('ALL');
+                    setLightboxIndex(null);
+                  }}
+                  className={`px-3 py-1 text-xs font-medium rounded-md border transition-colors ${
+                    albumFilter === 'ALL'
+                      ? 'bg-sapphire-700 text-white border-sapphire-700'
+                      : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'
+                  }`}
+                >
+                  All albums
+                </button>
+                {albums.map((album) => {
+                  const count = effectiveGallery.filter((i) => i.album === album.name).length;
+                  return (
+                    <button
+                      key={album.id}
+                      type="button"
+                      onClick={() => {
+                        setAlbumFilter(album.name);
+                        setLightboxIndex(null);
+                      }}
+                      className={`px-3 py-1 text-xs font-medium rounded-md border transition-colors ${
+                        albumFilter === album.name
+                          ? 'bg-sapphire-700 text-white border-sapphire-700'
+                          : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'
+                      }`}
+                    >
+                      {album.name} <span className="opacity-75 font-mono">({count})</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {activeAlbumRecord?.description && (
+                <p className="text-sm text-slate-600">{activeAlbumRecord.description}</p>
+              )}
+            </div>
+          )}
+
           {filteredGallery.length === 0 ? (
             <div className="border-y border-slate-200 py-10">
               <p className="font-display text-base font-semibold text-slate-900">
-                No photos in this category yet.
+                No photos or videos here yet.
               </p>
               <p className="mt-1 text-sm text-slate-500">
-                Check back as matchdays, training sessions, and club milestones are uploaded.
+                Check back as matchdays, training sessions, and club highlights are uploaded.
               </p>
             </div>
           ) : (
@@ -1056,9 +1222,10 @@ export function PublicSite({
                   className="group text-left bg-white border border-slate-200 rounded-xl overflow-hidden focus-visible:ring-2 focus-visible:ring-sapphire-700"
                 >
                   <div className="aspect-[4/3] w-full bg-slate-100 overflow-hidden">
-                    <ImageWithFallback
+                    <GalleryMediaThumb
                       src={item.imageUrl}
                       alt={item.title}
+                      mediaType={item.mediaType}
                       className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
                       fallbackLabel={item.title}
                     />
@@ -1067,8 +1234,14 @@ export function PublicSite({
                     <p className="font-display text-sm font-semibold text-slate-900 truncate">
                       {item.title}
                     </p>
-                    <p className="mt-0.5 text-xs text-slate-500 flex items-center gap-1.5">
+                    <p className="mt-0.5 text-xs text-slate-500 flex flex-wrap items-center gap-1.5">
                       <span>{GALLERY_CATEGORY_LABELS[item.category]}</span>
+                      {item.album && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="text-sapphire-700 font-medium">{item.album}</span>
+                        </>
+                      )}
                       {item.takenDate && (
                         <>
                           <span aria-hidden="true">·</span>
@@ -1515,6 +1688,13 @@ export function PublicSite({
             </a>
             <button
               type="button"
+              onClick={onOpenNews}
+              className="hover:text-slate-900 transition-colors"
+            >
+              News
+            </button>
+            <button
+              type="button"
               onClick={onOpenStore}
               className="hover:text-slate-900 transition-colors"
             >
@@ -1564,12 +1744,21 @@ export function PublicSite({
             </button>
 
             <div className="bg-slate-950 aspect-[16/10] w-full flex items-center justify-center overflow-hidden">
-              <ImageWithFallback
-                src={filteredGallery[lightboxIndex].imageUrl}
-                alt={filteredGallery[lightboxIndex].title}
-                className="w-full h-full object-contain"
-                fallbackLabel={filteredGallery[lightboxIndex].title}
-              />
+              {filteredGallery[lightboxIndex].mediaType === 'video' ||
+              Boolean(getYouTubeEmbedUrl(filteredGallery[lightboxIndex].imageUrl)) ||
+              isDirectVideoUrl(filteredGallery[lightboxIndex].imageUrl) ? (
+                <VideoPlayer
+                  src={filteredGallery[lightboxIndex].imageUrl}
+                  title={filteredGallery[lightboxIndex].title}
+                />
+              ) : (
+                <ImageWithFallback
+                  src={filteredGallery[lightboxIndex].imageUrl}
+                  alt={filteredGallery[lightboxIndex].title}
+                  className="w-full h-full object-contain"
+                  fallbackLabel={filteredGallery[lightboxIndex].title}
+                />
+              )}
             </div>
 
             <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-slate-200">
