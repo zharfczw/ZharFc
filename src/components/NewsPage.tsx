@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Film, Newspaper, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, Download, Film, MessageCircle, Newspaper, Share2, X } from 'lucide-react';
 import { ImageWithFallback } from './ImageWithFallback';
 import { VideoPlayer } from './MediaRenderer';
+import {
+  canDownloadUrl,
+  downloadMediaFile,
+  shareContent,
+  shareViaWhatsapp,
+} from '../lib/shareDownload';
 import {
   formatFixtureDate,
   NEWS_CATEGORY_LABELS,
@@ -42,6 +48,14 @@ export function NewsPage({
   const [activeArticle, setActiveArticle] = useState<NewsArticleRecord | null>(null);
   const [slideIndex, setSlideIndex] = useState(0);
   const [sliderPaused, setSliderPaused] = useState(false);
+  const [actionFeedback, setActionFeedback] = useState<'copied' | 'saved' | 'opened' | null>(null);
+
+  function showActionFeedback(kind: 'copied' | 'saved' | 'opened') {
+    setActionFeedback(kind);
+    window.setTimeout(() => {
+      setActionFeedback((prev) => (prev === kind ? null : prev));
+    }, 2000);
+  }
 
   const effectiveArticles = useMemo<NewsArticleRecord[]>(() => {
     if (articles.length > 0) return articles;
@@ -477,24 +491,101 @@ export function NewsPage({
                   ))}
               </div>
 
-              <div className="mt-8 pt-5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-                <button
-                  type="button"
-                  onClick={() => setActiveArticle(null)}
-                  className="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg"
-                >
-                  Back to News
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveArticle(null);
-                    onOpenTrials();
-                  }}
-                  className="px-4 py-2 text-sm font-medium text-white bg-sapphire-700 hover:bg-sapphire-800 rounded-lg"
-                >
-                  Register for Trials
-                </button>
+              <div className="mt-8 pt-5 border-t border-slate-100 space-y-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  {(() => {
+                    const articleVideo = localNewsVideos[activeArticle.id] || activeArticle.videoUrl || '';
+                    const downloadSrc = articleVideo || resolveImage(activeArticle);
+                    const isVideoDownload = Boolean(articleVideo);
+                    if (!canDownloadUrl(downloadSrc)) return null;
+                    return (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const result = await downloadMediaFile(
+                            downloadSrc,
+                            activeArticle.title,
+                            isVideoDownload,
+                          );
+                          if (result === 'downloaded') showActionFeedback('saved');
+                          else if (result === 'opened') showActionFeedback('opened');
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
+                      >
+                        {actionFeedback === 'saved' ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+                        ) : (
+                          <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                        <span>
+                          {actionFeedback === 'saved'
+                            ? 'Downloaded'
+                            : actionFeedback === 'opened'
+                              ? 'Opened file'
+                              : isVideoDownload
+                                ? 'Download video'
+                                : 'Download photo'}
+                        </span>
+                      </button>
+                    );
+                  })()}
+
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const shareUrl = `${window.location.origin}${window.location.pathname}#news`;
+                      const result = await shareContent({
+                        title: `${activeArticle.title} — ${profile.shortName || 'Zhar FC'}`,
+                        text: activeArticle.summary,
+                        url: shareUrl,
+                      });
+                      if (result === 'copied') showActionFeedback('copied');
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-800 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors"
+                  >
+                    {actionFeedback === 'copied' ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+                    ) : (
+                      <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    )}
+                    <span>{actionFeedback === 'copied' ? 'Link copied' : 'Share'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      shareViaWhatsapp({
+                        title: `${activeArticle.title} — ${profile.shortName || 'Zhar FC'}`,
+                        text: activeArticle.summary,
+                        url: `${window.location.origin}${window.location.pathname}#news`,
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-emerald-800 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-colors"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>WhatsApp</span>
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setActiveArticle(null)}
+                    className="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg"
+                  >
+                    Back to News
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveArticle(null);
+                      onOpenTrials();
+                    }}
+                    className="px-4 py-2 text-sm font-medium text-white bg-sapphire-700 hover:bg-sapphire-800 rounded-lg"
+                  >
+                    Register for Trials
+                  </button>
+                </div>
               </div>
             </div>
           </article>

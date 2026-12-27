@@ -1,8 +1,14 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { ArrowRight, CheckCircle2, ChevronLeft, ChevronRight, ExternalLink, Menu, MessageCircle, X } from 'lucide-react';
+import { ArrowRight, Check, CheckCircle2, ChevronLeft, ChevronRight, Download, ExternalLink, Menu, MessageCircle, Share2, X } from 'lucide-react';
 import { ImageWithFallback } from './ImageWithFallback';
 import { GalleryMediaThumb, VideoPlayer } from './MediaRenderer';
 import { submitTrialRegistration } from '../lib/data';
+import {
+  canDownloadUrl,
+  downloadMediaFile,
+  shareContent,
+  shareViaWhatsapp,
+} from '../lib/shareDownload';
 import {
   CLUB_ASSETS,
   formatFixtureDate,
@@ -94,6 +100,14 @@ export function PublicSite({
   const [galleryFilter, setGalleryFilter] = useState<GalleryFilter>('ALL');
   const [albumFilter, setAlbumFilter] = useState<string>('ALL');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [lightboxFeedback, setLightboxFeedback] = useState<'copied' | 'saved' | 'opened' | null>(null);
+
+  function showLightboxFeedback(kind: 'copied' | 'saved' | 'opened') {
+    setLightboxFeedback(kind);
+    window.setTimeout(() => {
+      setLightboxFeedback((prev) => (prev === kind ? null : prev));
+    }, 2000);
+  }
 
   // WhatsApp trial registration state
   const [fullName, setFullName] = useState('');
@@ -1761,58 +1775,138 @@ export function PublicSite({
               )}
             </div>
 
-            <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-slate-200">
-              <div>
-                <h3 className="font-display text-base font-semibold text-slate-900">
-                  {filteredGallery[lightboxIndex].title}
-                </h3>
-                <p className="mt-0.5 text-xs text-slate-500 flex items-center gap-1.5">
-                  <span>{GALLERY_CATEGORY_LABELS[filteredGallery[lightboxIndex].category]}</span>
-                  {filteredGallery[lightboxIndex].takenDate && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-mono tabular-nums">
-                        {filteredGallery[lightboxIndex].takenDate}
-                      </span>
-                    </>
-                  )}
-                </p>
-                {filteredGallery[lightboxIndex].caption && (
-                  <p className="mt-2 text-sm text-slate-600 max-w-2xl">
-                    {filteredGallery[lightboxIndex].caption}
+            <div className="p-5 flex flex-col gap-4 border-t border-slate-200">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <h3 className="font-display text-base font-semibold text-slate-900">
+                    {filteredGallery[lightboxIndex].title}
+                  </h3>
+                  <p className="mt-0.5 text-xs text-slate-500 flex flex-wrap items-center gap-1.5">
+                    <span>{GALLERY_CATEGORY_LABELS[filteredGallery[lightboxIndex].category]}</span>
+                    {filteredGallery[lightboxIndex].album && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="text-sapphire-700 font-medium">
+                          {filteredGallery[lightboxIndex].album}
+                        </span>
+                      </>
+                    )}
+                    {filteredGallery[lightboxIndex].takenDate && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono tabular-nums">
+                          {filteredGallery[lightboxIndex].takenDate}
+                        </span>
+                      </>
+                    )}
                   </p>
+                  {filteredGallery[lightboxIndex].caption && (
+                    <p className="mt-2 text-sm text-slate-600 max-w-2xl">
+                      {filteredGallery[lightboxIndex].caption}
+                    </p>
+                  )}
+                </div>
+
+                {filteredGallery.length > 1 && (
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      aria-label="Previous item"
+                      onClick={() =>
+                        setLightboxIndex(
+                          (lightboxIndex - 1 + filteredGallery.length) % filteredGallery.length,
+                        )
+                      }
+                      className="w-9 h-9 rounded-lg border border-slate-200 hover:bg-slate-100 flex items-center justify-center text-slate-700"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <span className="font-mono text-xs text-slate-500 tabular-nums px-1">
+                      {lightboxIndex + 1}/{filteredGallery.length}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Next item"
+                      onClick={() =>
+                        setLightboxIndex((lightboxIndex + 1) % filteredGallery.length)
+                      }
+                      className="w-9 h-9 rounded-lg border border-slate-200 hover:bg-slate-100 flex items-center justify-center text-slate-700"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
                 )}
               </div>
 
-              {filteredGallery.length > 1 && (
-                <div className="flex items-center gap-2 shrink-0">
+              <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2">
+                {canDownloadUrl(filteredGallery[lightboxIndex].imageUrl) && (
                   <button
                     type="button"
-                    aria-label="Previous photo"
-                    onClick={() =>
-                      setLightboxIndex(
-                        (lightboxIndex - 1 + filteredGallery.length) % filteredGallery.length,
-                      )
-                    }
-                    className="w-9 h-9 rounded-lg border border-slate-200 hover:bg-slate-100 flex items-center justify-center text-slate-700"
+                    onClick={async () => {
+                      const active = filteredGallery[lightboxIndex];
+                      const isVid = active.mediaType === 'video' || isDirectVideoUrl(active.imageUrl);
+                      const result = await downloadMediaFile(active.imageUrl, active.title, isVid);
+                      if (result === 'downloaded') showLightboxFeedback('saved');
+                      else if (result === 'opened') showLightboxFeedback('opened');
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
                   >
-                    <ChevronLeft className="w-4 h-4" />
+                    {lightboxFeedback === 'saved' ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+                    ) : (
+                      <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                    )}
+                    <span>
+                      {lightboxFeedback === 'saved'
+                        ? 'Downloaded'
+                        : lightboxFeedback === 'opened'
+                          ? 'Opened file'
+                          : filteredGallery[lightboxIndex].mediaType === 'video' ||
+                              isDirectVideoUrl(filteredGallery[lightboxIndex].imageUrl)
+                            ? 'Download video'
+                            : 'Download photo'}
+                    </span>
                   </button>
-                  <span className="font-mono text-xs text-slate-500 tabular-nums px-1">
-                    {lightboxIndex + 1}/{filteredGallery.length}
-                  </span>
-                  <button
-                    type="button"
-                    aria-label="Next photo"
-                    onClick={() =>
-                      setLightboxIndex((lightboxIndex + 1) % filteredGallery.length)
-                    }
-                    className="w-9 h-9 rounded-lg border border-slate-200 hover:bg-slate-100 flex items-center justify-center text-slate-700"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
-              )}
+                )}
+
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const active = filteredGallery[lightboxIndex];
+                    const shareUrl = `${window.location.origin}${window.location.pathname}#gallery`;
+                    const result = await shareContent({
+                      title: `${active.title} — ${profile.shortName || 'Zhar FC'}`,
+                      text: active.caption || `From the ${profile.shortName || 'Zhar FC'} Club Gallery.`,
+                      url: shareUrl,
+                    });
+                    if (result === 'copied') showLightboxFeedback('copied');
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-800 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors"
+                >
+                  {lightboxFeedback === 'copied' ? (
+                    <Check className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+                  ) : (
+                    <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  )}
+                  <span>{lightboxFeedback === 'copied' ? 'Link copied' : 'Share'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const active = filteredGallery[lightboxIndex];
+                    shareViaWhatsapp({
+                      title: `${active.title} — ${profile.shortName || 'Zhar FC'}`,
+                      text: active.caption || undefined,
+                      url: `${window.location.origin}${window.location.pathname}#gallery`,
+                    });
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-emerald-800 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-colors"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>WhatsApp</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>

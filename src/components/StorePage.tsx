@@ -1,14 +1,22 @@
 import { useMemo, useState } from 'react';
 import {
   ArrowLeft,
+  Check,
+  Download,
   MessageCircle,
   Minus,
   Plus,
+  Share2,
   ShoppingBag,
   Trash2,
   X,
 } from 'lucide-react';
 import { ImageWithFallback } from './ImageWithFallback';
+import {
+  canDownloadUrl,
+  downloadMediaFile,
+  shareContent,
+} from '../lib/shareDownload';
 import {
   formatCurrency,
   STARTER_STORE_PRODUCTS,
@@ -57,6 +65,7 @@ export function StorePage({
   const [selectedSizes, setSelectedSizes] = useState<Record<string, string>>({});
   const [bag, setBag] = useState<BagItem[]>([]);
   const [bagOpen, setBagOpen] = useState(false);
+  const [sharedProductId, setSharedProductId] = useState<string | null>(null);
 
   const [buyerName, setBuyerName] = useState('');
   const [buyerPhone, setBuyerPhone] = useState('');
@@ -372,7 +381,7 @@ export function StorePage({
                         </div>
                       )}
 
-                      <div className="mt-5 pt-4 border-t border-slate-100 flex items-center gap-2.5">
+                      <div className="mt-5 pt-4 border-t border-slate-100 flex items-center gap-2">
                         <button
                           type="button"
                           disabled={!product.inStock}
@@ -382,6 +391,40 @@ export function StorePage({
                           <ShoppingBag className="w-4 h-4" aria-hidden="true" />
                           <span>{product.inStock ? 'Add to Bag' : 'Out of Stock'}</span>
                         </button>
+                        <button
+                          type="button"
+                          aria-label={`Share ${product.name}`}
+                          onClick={async () => {
+                            const result = await shareContent({
+                              title: `${product.name} — ${profile.shortName || 'Zhar FC'} Store`,
+                              text: `${formatCurrency(product.price)} · ${product.description || 'Available now at the Club Store.'}`,
+                              url: `${window.location.origin}${window.location.pathname}#store`,
+                            });
+                            if (result === 'copied') {
+                              setSharedProductId(product.id);
+                              window.setTimeout(() => {
+                                setSharedProductId((prev) => (prev === product.id ? null : prev));
+                              }, 2000);
+                            }
+                          }}
+                          className="w-10 h-10 rounded-lg border border-slate-200 hover:bg-slate-100 flex items-center justify-center text-slate-600 hover:text-slate-900 shrink-0 transition-colors"
+                        >
+                          {sharedProductId === product.id ? (
+                            <Check className="w-4 h-4 text-emerald-700" aria-hidden="true" />
+                          ) : (
+                            <Share2 className="w-4 h-4" aria-hidden="true" />
+                          )}
+                        </button>
+                        {canDownloadUrl(imgSrc) && (
+                          <button
+                            type="button"
+                            aria-label={`Download ${product.name} photo`}
+                            onClick={() => void downloadMediaFile(imgSrc, product.name, false)}
+                            className="w-10 h-10 rounded-lg border border-slate-200 hover:bg-slate-100 flex items-center justify-center text-slate-600 hover:text-slate-900 shrink-0 transition-colors"
+                          >
+                            <Download className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   </article>
